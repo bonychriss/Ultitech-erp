@@ -173,6 +173,9 @@ class Attendance {
         $t = self::AWAY_TABLE;
 
         try {
+            if (function_exists('ensureAttendanceClockModuleSchema')) {
+                ensureAttendanceClockModuleSchema();
+            }
             $stmt = $this->pdo->prepare("
                 INSERT INTO `{$t}`
                     (user_id, attendance_record_id, `date`, reason, note, started_at)
@@ -197,7 +200,38 @@ class Attendance {
                 'away' => $away,
             ];
         } catch (Throwable $e) {
-            error_log('Attendance::startAway: ' . $e->getMessage());
+            $msg = $e->getMessage();
+            error_log('Attendance::startAway: ' . $msg);
+            // Retry once after forcing schema create (common on first live use).
+            if (stripos($msg, 'attendance_away_sessions') !== false && function_exists('ensureAttendanceClockModuleSchema')) {
+                try {
+                    ensureAttendanceClockModuleSchema();
+                    $stmt = $this->pdo->prepare("
+                        INSERT INTO `{$t}`
+                            (user_id, attendance_record_id, `date`, reason, note, started_at)
+                        VALUES (?, ?, ?, ?, ?, ?)
+                    ");
+                    $ok = $stmt->execute([
+                        $userId,
+                        (int) ($record['id'] ?? 0) ?: null,
+                        $today,
+                        $reasonKey,
+                        $noteClean,
+                        $now,
+                    ]);
+                    if ($ok) {
+                        $away = $this->getActiveAwaySession($userId);
+                        $label = self::AWAY_REASONS[$reasonKey]['status'];
+                        return [
+                            'success' => true,
+                            'message' => $label . '.',
+                            'away' => $away,
+                        ];
+                    }
+                } catch (Throwable $e2) {
+                    error_log('Attendance::startAway retry: ' . $e2->getMessage());
+                }
+            }
             return ['success' => false, 'message' => 'Could not start away session.'];
         }
     }

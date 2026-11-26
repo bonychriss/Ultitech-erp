@@ -88,8 +88,8 @@ function Resolve-DeployUpload {
                 @{ Local = $rel; RemoteBase = $parentBase; Remote = $rel }
             )
         }
-        # Marketing/home entrypoints live on the app root (not the company folder).
-        if ($rel -match '^(pricing\.php|home\.php)$') {
+        # Marketing/home entrypoints and shared chrome live on the app root (not the company folder).
+        if ($rel -match '^(pricing\.php|home\.php|sidebar\.php|attendance\.php)$') {
             return @(
                 @{ Local = $rel; RemoteBase = $parentBase; Remote = $rel }
             )

@@ -425,7 +425,7 @@ $psBiometricJsUrl = function_exists('app_url')
 })();
 </script>
 <?php
-$hideSidebar = false;
+$hideSidebar = true;
 $hideErpBreadcrumbs = true;
 require_once __DIR__ . '/../includes/header_employee.php';
 ?>
@@ -465,14 +465,6 @@ require_once __DIR__ . '/../includes/header_employee.php';
                     class="ps-hero"
                     style="--ps-hero-photo: url('<?= $esc($psHeroWallpaperUrl) ?>')"
                 >
-                    <button
-                        type="button"
-                        class="ps-hero-menu-btn"
-                        onclick="typeof toggleNativeSidebar === 'function' && toggleNativeSidebar()"
-                        aria-label="Open menu"
-                    >
-                        <span class="erp-hamburger" aria-hidden="true"><span></span><span></span><span></span></span>
-                    </button>
                     <div class="ps-hero-main">
                         <div class="account-avatar-wrap">
                             <div class="account-avatar">

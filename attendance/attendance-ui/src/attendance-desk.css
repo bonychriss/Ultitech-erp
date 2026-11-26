@@ -22,6 +22,16 @@
         background: transparent;
         color: #e2e8f0;
     }
+    .att-shell.att-page-logs {
+        background: #f8fafc;
+        min-height: calc(100vh - 4.5rem);
+        padding: 0.75rem 0 2rem;
+        box-sizing: border-box;
+    }
+    html[data-theme="dark"] .att-shell.att-page-logs {
+        background: #020617;
+        color: #e2e8f0;
+    }
 
     /* Main Content Area */
     .att-main {
@@ -2592,39 +2602,20 @@
         align-items: center;
         justify-content: flex-end;
         gap: 1rem;
-        margin-bottom: 1rem;
-    }
-    .att-logs-refresh {
-        min-height: 2.15rem;
-        padding: 0.35rem 0.95rem;
-        border-radius: 10px;
-        border: 1px solid #e2e8f0;
-        background: #f8fafc;
-        color: #334155;
-        font-size: 0.82rem;
-        font-weight: 500;
-        cursor: pointer;
-        flex: 0 0 auto;
-        align-self: flex-end;
-    }
-    .att-logs-refresh:hover { background: #f1f5f9; }
-    .att-logs-refresh:disabled {
-        opacity: 0.65;
-        cursor: not-allowed;
+        margin-bottom: 0.85rem;
     }
     .att-logs-toolbar {
         display: flex;
         align-items: center;
-        flex-wrap: wrap;
-        gap: 0.55rem;
-        flex: 0 0 auto;
+        width: 100%;
+        justify-content: flex-end;
     }
     .att-logs-range-card {
-        display: inline-flex;
-        align-items: flex-end;
-        flex-wrap: wrap;
-        gap: 0.65rem 0.75rem;
-        padding: 0.7rem 0.85rem;
+        display: inline-grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 0.55rem 0.75rem;
+        width: min(100%, 28rem);
+        padding: 0.75rem 0.85rem;
         background: #fff;
         border: 1px solid #e2e8f0;
         border-radius: 14px;
@@ -2634,20 +2625,21 @@
         opacity: 0.72;
     }
     .att-logs-date-field {
-        display: inline-flex;
+        display: flex;
         flex-direction: column;
-        align-items: flex-start;
+        align-items: stretch;
         gap: 0.28rem;
-        font-size: 0.72rem;
-        font-weight: 500;
+        min-width: 0;
+        font-size: 0.7rem;
+        font-weight: 600;
         color: #64748b;
-        letter-spacing: 0.02em;
+        letter-spacing: 0.04em;
         text-transform: uppercase;
     }
     .att-logs-date-input {
-        min-height: 2.15rem;
-        min-width: 9.5rem;
-        padding: 0.3rem 0.65rem;
+        width: 100%;
+        min-height: 2.25rem;
+        padding: 0.35rem 0.65rem;
         border-radius: 10px;
         border: 1px solid #e2e8f0;
         background: #f8fafc;
@@ -2675,17 +2667,17 @@
     .att-logs-day-stack {
         display: flex;
         flex-direction: column;
-        gap: 0.85rem;
+        gap: 0.75rem;
     }
     .att-logs-count {
-        margin: 0 0 0.55rem;
-        font-size: 0.82rem;
+        margin: 0 0 0.45rem;
+        font-size: 0.8rem;
         color: #94a3b8;
     }
     .att-logs-stack {
         display: flex;
         flex-direction: column;
-        gap: 0.85rem;
+        gap: 0.75rem;
     }
     .att-logs-card {
         background: #fff;
@@ -2698,147 +2690,182 @@
         border-color: #cbd5e1;
         box-shadow: 0 10px 24px rgba(15, 23, 42, 0.06);
     }
-    .att-logs-avatar {
-        width: 2.35rem;
-        height: 2.35rem;
-        border-radius: 999px;
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        background: #e2e8f0;
-        color: #334155;
-        font-size: 0.78rem;
-        font-weight: 600;
-        flex: 0 0 auto;
-    }
-    .att-logs-card-meta {
-        min-width: 0;
-    }
-    .att-logs-card-name {
-        display: flex;
-        align-items: center;
-        gap: 0.4rem;
-        font-size: 0.95rem;
-        font-weight: 500;
-        color: #0f172a;
-    }
-    .att-logs-you {
-        font-size: 0.68rem;
-        font-weight: 500;
-        color: #0369a1;
-        background: #e0f2fe;
-        border-radius: 999px;
-        padding: 0.1rem 0.45rem;
-    }
-    .att-logs-card-sub {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 0.35rem 0.65rem;
-        margin-top: 0.15rem;
-        font-size: 0.78rem;
-        color: #94a3b8;
-    }
-    .att-logs-card-body {
-        padding: 0.95rem 1rem 1rem;
-        overflow-x: auto;
-        -webkit-overflow-scrolling: touch;
-    }
-    .att-logs-card-body--inline {
-        display: flex;
-        flex-direction: row;
-        align-items: flex-start;
-        gap: 0;
-        min-width: max-content;
+    .att-logs-card-toggle {
         width: 100%;
-    }
-    .att-logs-person-start {
         display: flex;
         align-items: center;
-        gap: 0.7rem;
-        flex: 0 0 auto;
-        min-width: 11rem;
-        max-width: 15rem;
-        padding-right: 1rem;
-        padding-top: 0.1rem;
+        justify-content: space-between;
+        gap: 0.65rem;
+        padding: 0.85rem 0.95rem;
+        border: 0;
+        background: transparent;
+        text-align: left;
+        cursor: pointer;
+        color: inherit;
     }
-    .att-logs-person-connector {
-        width: 1.25rem;
-        height: 1px;
-        background: #e2e8f0;
-        flex: 0 0 auto;
-        margin-top: 1.05rem;
-        margin-right: 0.35rem;
+    .att-logs-card-toggle:hover {
+        background: #f8fafc;
     }
-    .att-logs-timeline-h {
-        list-style: none;
-        margin: 0;
-        padding: 0.15rem 0 0.2rem;
-        display: flex;
-        flex-direction: row;
-        align-items: stretch;
-        gap: 0;
-        min-width: max-content;
-        flex: 1 1 auto;
+    .att-logs-card.is-open .att-logs-card-toggle {
+        border-bottom: 1px solid #f1f5f9;
     }
-    .att-logs-step {
-        position: relative;
-        display: flex;
-        flex-direction: column;
-        align-items: flex-start;
-        gap: 0.45rem;
-        flex: 1 1 0;
-        min-width: 9.5rem;
-        max-width: 14rem;
-        padding: 0 1.1rem 0 0;
-    }
-    .att-logs-step-dot {
+    .att-logs-card-chevron {
         width: 1.7rem;
         height: 1.7rem;
         border-radius: 999px;
         display: inline-flex;
         align-items: center;
         justify-content: center;
+        flex: 0 0 auto;
         background: #f1f5f9;
         color: #64748b;
         font-size: 0.72rem;
-        z-index: 1;
-        flex-shrink: 0;
     }
-    .att-logs-step-connector {
-        position: absolute;
-        top: 0.82rem;
-        left: 1.7rem;
-        right: 0.2rem;
-        height: 1px;
+    .att-logs-card-panel {
+        padding: 0.75rem 0.95rem 0.95rem;
+    }
+    .att-logs-avatar {
+        width: 2.4rem;
+        height: 2.4rem;
+        border-radius: 999px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        background: #e0f2fe;
+        color: #0369a1;
+        font-size: 0.74rem;
+        font-weight: 700;
+        letter-spacing: 0.02em;
+        flex: 0 0 auto;
+    }
+    .att-logs-card-meta {
+        min-width: 0;
+        flex: 1 1 auto;
+    }
+    .att-logs-card-name {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 0.35rem 0.45rem;
+        font-size: 0.95rem;
+        font-weight: 600;
+        color: #0f172a;
+        line-height: 1.25;
+        text-transform: capitalize;
+    }
+    .att-logs-you {
+        font-size: 0.68rem;
+        font-weight: 600;
+        color: #0369a1;
+        background: #e0f2fe;
+        border-radius: 999px;
+        padding: 0.1rem 0.45rem;
+        text-transform: none;
+    }
+    .att-logs-card-summary {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.3rem 0.55rem;
+        margin-top: 0.18rem;
+        font-size: 0.76rem;
+        color: #94a3b8;
+    }
+    .att-logs-card-summary span:first-child {
+        color: #64748b;
+        font-weight: 500;
+    }
+    .att-logs-card-steps {
+        margin-left: auto;
+        color: #94a3b8;
+    }
+    .att-logs-person-start {
+        display: flex;
+        align-items: center;
+        gap: 0.7rem;
+        min-width: 0;
+        flex: 1 1 auto;
+    }
+    .att-logs-timeline {
+        list-style: none;
+        margin: 0;
+        padding: 0.15rem 0 0;
+        display: flex;
+        flex-direction: column;
+        gap: 0;
+        width: 100%;
+    }
+    .att-logs-step {
+        display: grid;
+        grid-template-columns: 1.65rem minmax(0, 1fr);
+        column-gap: 0.7rem;
+        align-items: stretch;
+        width: 100%;
+        min-width: 0;
+    }
+    .att-logs-step-rail {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        min-height: 100%;
+    }
+    .att-logs-step-dot {
+        width: 1.65rem;
+        height: 1.65rem;
+        border-radius: 999px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        background: #f1f5f9;
+        color: #64748b;
+        font-size: 0.7rem;
+        flex: 0 0 auto;
+        z-index: 1;
+    }
+    .att-logs-step-line {
+        width: 1px;
+        flex: 1 1 auto;
+        min-height: 0.55rem;
         background: #e2e8f0;
-        z-index: 0;
+        margin: 0.2rem 0 0;
     }
     .att-logs-step-copy {
         display: flex;
         flex-direction: column;
-        align-items: flex-start;
         gap: 0.12rem;
         min-width: 0;
-        padding-right: 0.35rem;
+        padding-bottom: 0.85rem;
+    }
+    .att-logs-step.is-latest .att-logs-step-copy {
+        padding-bottom: 0.15rem;
+    }
+    .att-logs-step-head {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 0.75rem;
+        min-width: 0;
     }
     .att-logs-step-title {
-        font-size: 0.9rem;
-        font-weight: 500;
+        font-size: 0.88rem;
+        font-weight: 600;
         color: #0f172a;
-        line-height: 1.25;
+        line-height: 1.3;
+        min-width: 0;
     }
     .att-logs-step-time {
+        flex: 0 0 auto;
         font-size: 0.78rem;
-        font-weight: 400;
+        font-weight: 500;
         color: #64748b;
         font-variant-numeric: tabular-nums;
+        white-space: nowrap;
     }
     .att-logs-step-detail {
         font-size: 0.76rem;
         font-weight: 400;
         color: #94a3b8;
         line-height: 1.35;
-        max-width: 11rem;
         word-break: break-word;
     }
     .att-logs-step.is-in .att-logs-step-dot {
@@ -2874,37 +2901,49 @@
         color: #94a3b8;
     }
 
-    @media (max-width: 720px) {
-        .att-logs-step {
-            min-width: 8.5rem;
+    @media (max-width: 899px) {
+        .att-page-logs .att-top-bar {
+            justify-content: stretch;
         }
-        .att-logs-person-start {
-            min-width: 9.5rem;
-        }
-        .att-logs-toolbar {
+        .att-logs-toolbar,
+        .att-logs-range-card {
             width: 100%;
-            justify-content: flex-start;
+        }
+        .att-logs-card-toggle,
+        .att-logs-card-panel {
+            padding-left: 0.85rem;
+            padding-right: 0.85rem;
+        }
+        .att-logs-step-title {
+            font-size: 0.84rem;
         }
     }
 
     html[data-theme="dark"] .att-logs-card,
     html[data-theme="dark"] .att-logs-range-card,
-    html[data-theme="dark"] .att-logs-date-input,
-    html[data-theme="dark"] .att-logs-refresh {
+    html[data-theme="dark"] .att-logs-date-input {
         background: #1e293b;
         border-color: #334155;
         color: #e2e8f0;
     }
-    html[data-theme="dark"] .att-logs-date-input,
-    html[data-theme="dark"] .att-logs-refresh {
+    html[data-theme="dark"] .att-logs-date-input {
         background: #0f172a;
+    }
+    html[data-theme="dark"] .att-logs-card-toggle:hover {
+        background: #0f172a;
+    }
+    html[data-theme="dark"] .att-logs-card.is-open .att-logs-card-toggle {
+        border-bottom-color: #334155;
+    }
+    html[data-theme="dark"] .att-logs-card-chevron {
+        background: #334155;
+        color: #cbd5e1;
     }
     html[data-theme="dark"] .att-logs-card-name,
     html[data-theme="dark"] .att-logs-step-title {
         color: #e2e8f0;
     }
-    html[data-theme="dark"] .att-logs-step-connector,
-    html[data-theme="dark"] .att-logs-person-connector {
+    html[data-theme="dark"] .att-logs-step-line {
         background: #334155;
     }
     html[data-theme="dark"] .att-logs-step-dot {

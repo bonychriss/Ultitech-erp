@@ -18,7 +18,7 @@ function PersonDayTimeline({ items }) {
     return <p className="att-logs-empty-inline">No activity yet this day.</p>;
   }
   return (
-    <ol className="att-logs-timeline-h">
+    <ol className="att-logs-timeline">
       {items.map((item, index) => {
         const isLast = index === items.length - 1;
         return (
@@ -26,21 +26,79 @@ function PersonDayTimeline({ items }) {
             key={item.id || `${item.type}-${item.at}-${index}`}
             className={`att-logs-step is-${item.tone || 'in'}${isLast ? ' is-latest' : ''}`}
           >
-            <span className="att-logs-step-dot" aria-hidden="true">
-              <i className={item.icon || 'fas fa-circle'} />
+            <span className="att-logs-step-rail" aria-hidden="true">
+              <span className="att-logs-step-dot">
+                <i className={item.icon || 'fas fa-circle'} />
+              </span>
+              {!isLast ? <span className="att-logs-step-line" /> : null}
             </span>
             <div className="att-logs-step-copy">
-              <span className="att-logs-step-title">{item.title}</span>
-              <time className="att-logs-step-time" dateTime={item.at || undefined}>
-                {item.time_label || '--:--'}
-              </time>
+              <div className="att-logs-step-head">
+                <span className="att-logs-step-title">{item.title}</span>
+                <time className="att-logs-step-time" dateTime={item.at || undefined}>
+                  {item.time_label || '--:--'}
+                </time>
+              </div>
               {item.detail ? <span className="att-logs-step-detail">{item.detail}</span> : null}
             </div>
-            {!isLast ? <span className="att-logs-step-connector" aria-hidden="true" /> : null}
           </li>
         );
       })}
     </ol>
+  );
+}
+
+function PersonLogCard({ row, isMe = false, open, onToggle }) {
+  const name = row.full_name || row.username || '-';
+  const timeline = Array.isArray(row.timeline) ? row.timeline : [];
+  const latest = timeline.length ? timeline[timeline.length - 1] : null;
+  const panelId = `att-logs-panel-${row.date || 'd'}-${row.user_id}`;
+
+  return (
+    <article
+      className={`att-logs-card att-logs-card--person${isMe ? ' is-me' : ''}${open ? ' is-open' : ' is-collapsed'}`}
+      aria-label={`${name} day log`}
+    >
+      <button
+        type="button"
+        className="att-logs-card-toggle"
+        aria-expanded={open}
+        aria-controls={panelId}
+        onClick={onToggle}
+      >
+        <div className="att-logs-person-start">
+          <div className="att-logs-avatar" aria-hidden="true">{nameInitials(name)}</div>
+          <div className="att-logs-card-meta">
+            <div className="att-logs-card-name">
+              {name}
+              {isMe ? <span className="att-logs-you">You</span> : null}
+            </div>
+            <div className="att-logs-card-summary">
+              {latest ? (
+                <>
+                  <span>{latest.title}</span>
+                  <span>{latest.time_label || ''}</span>
+                </>
+              ) : (
+                <span>No activity</span>
+              )}
+              <span className="att-logs-card-steps">
+                {timeline.length} step{timeline.length === 1 ? '' : 's'}
+              </span>
+            </div>
+          </div>
+        </div>
+        <span className="att-logs-card-chevron" aria-hidden="true">
+          <i className={`fas fa-chevron-${open ? 'up' : 'down'}`} />
+        </span>
+      </button>
+
+      {open ? (
+        <div id={panelId} className="att-logs-card-panel">
+          <PersonDayTimeline items={timeline} />
+        </div>
+      ) : null}
+    </article>
   );
 }
 
@@ -56,6 +114,17 @@ export default function AttendanceLogs({ data }) {
   const initialDate = todayLogs.dateFrom || todayLogs.date || '';
   const [dateFrom, setDateFrom] = useState(initialDate);
   const [dateTo, setDateTo] = useState(todayLogs.dateTo || initialDate);
+  const [openKeys, setOpenKeys] = useState(() => {
+    const meId = Number(user.id || 0);
+    const seed = {};
+    const initialRows = Array.isArray(data?.todayLogs?.rows) ? data.todayLogs.rows : [];
+    initialRows.forEach((row) => {
+      if (Number(row.user_id) === meId && meId > 0) {
+        seed[`${row.date || data?.todayLogs?.date || ''}-${row.user_id}`] = true;
+      }
+    });
+    return seed;
+  });
 
   const rows = Array.isArray(todayLogs.rows) ? todayLogs.rows : [];
   const isRange = Boolean(todayLogs.dateFrom && todayLogs.dateTo && todayLogs.dateFrom !== todayLogs.dateTo);
@@ -75,6 +144,14 @@ export default function AttendanceLogs({ data }) {
     });
     return Array.from(map.values());
   }, [rows, todayLogs.date]);
+
+  function cardKey(row) {
+    return `${row.date || todayLogs.date || ''}-${row.user_id}`;
+  }
+
+  function toggleCard(key) {
+    setOpenKeys((cur) => ({ ...cur, [key]: !cur[key] }));
+  }
 
   async function loadLogs(nextFrom, nextTo) {
     const from = nextFrom || dateFrom;
@@ -103,6 +180,15 @@ export default function AttendanceLogs({ data }) {
         setTodayLogs(result.data.todayLogs);
         if (result.data.todayLogs.dateFrom) setDateFrom(result.data.todayLogs.dateFrom);
         if (result.data.todayLogs.dateTo) setDateTo(result.data.todayLogs.dateTo);
+        const meId = Number(user.id || 0);
+        const nextOpen = {};
+        const nextRows = Array.isArray(result.data.todayLogs.rows) ? result.data.todayLogs.rows : [];
+        nextRows.forEach((row) => {
+          if (Number(row.user_id) === meId && meId > 0) {
+            nextOpen[`${row.date || result.data.todayLogs.date || ''}-${row.user_id}`] = true;
+          }
+        });
+        setOpenKeys(nextOpen);
       }
     } catch (err) {
       setMessage(err instanceof Error ? err.message : 'Could not load logs.');
@@ -112,28 +198,15 @@ export default function AttendanceLogs({ data }) {
   }
 
   function renderPersonCard(row, isMe = false) {
-    const name = row.full_name || row.username || '-';
-    const timeline = Array.isArray(row.timeline) ? row.timeline : [];
+    const key = cardKey(row);
     return (
-      <article
-        key={`${row.date || ''}-${row.user_id}`}
-        className={`att-logs-card att-logs-card--person${isMe ? ' is-me' : ''}`}
-        aria-label={`${name} day log`}
-      >
-        <div className="att-logs-card-body att-logs-card-body--inline">
-          <div className="att-logs-person-start">
-            <div className="att-logs-avatar" aria-hidden="true">{nameInitials(name)}</div>
-            <div className="att-logs-card-meta">
-              <div className="att-logs-card-name">
-                {name}
-                {isMe ? <span className="att-logs-you">You</span> : null}
-              </div>
-            </div>
-          </div>
-          <span className="att-logs-person-connector" aria-hidden="true" />
-          <PersonDayTimeline items={timeline} />
-        </div>
-      </article>
+      <PersonLogCard
+        key={key}
+        row={row}
+        isMe={isMe}
+        open={Boolean(openKeys[key])}
+        onToggle={() => toggleCard(key)}
+      />
     );
   }
 

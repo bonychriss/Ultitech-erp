@@ -468,6 +468,36 @@ body.page-attendance-logs #erp-auto-breadcrumb,
 body.page-attendance-logs .employee-header--products-desk .erp-auto-breadcrumb {
     display: none !important;
 }
+/* Keep Logs page background constant (no white/transparent cut at bottom). */
+body.page-attendance-logs,
+body.page-attendance-logs.dashboard,
+body.page-attendance-logs .layout-main-wrapper,
+body.page-attendance-logs .layout-main-wrapper > .flex-grow-1,
+body.page-attendance-logs main.main-content.att-react-root,
+body.page-attendance-logs main.main-content.att-react-root #root,
+body.page-attendance-logs .att-shell.att-page-logs {
+    background: #f8fafc !important;
+}
+body.page-attendance-logs .employee-header.employee-header--products-desk {
+    background: #f8fafc !important;
+}
+@media (max-width: 991.98px) {
+    body.page-attendance-logs .layout-main-wrapper,
+    body.page-attendance-logs .layout-main-wrapper > .flex-grow-1,
+    body.page-attendance-logs .employee-header.employee-header--products-desk {
+        background: #f8fafc !important;
+    }
+}
+html[data-theme="dark"] body.page-attendance-logs,
+html[data-theme="dark"] body.page-attendance-logs.dashboard,
+html[data-theme="dark"] body.page-attendance-logs .layout-main-wrapper,
+html[data-theme="dark"] body.page-attendance-logs .layout-main-wrapper > .flex-grow-1,
+html[data-theme="dark"] body.page-attendance-logs main.main-content.att-react-root,
+html[data-theme="dark"] body.page-attendance-logs main.main-content.att-react-root #root,
+html[data-theme="dark"] body.page-attendance-logs .att-shell.att-page-logs,
+html[data-theme="dark"] body.page-attendance-logs .employee-header.employee-header--products-desk {
+    background: #020617 !important;
+}
 @media (min-width: 768px) {
     body.page-attendance-desk:not(.page-attendance-analytics) .employee-header.employee-header--products-desk .header-content {
         padding: 0.35rem 0 !important;

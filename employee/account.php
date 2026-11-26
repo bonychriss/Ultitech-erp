@@ -326,6 +326,22 @@ $homeUrl = $profileBackUrl;
 $esc = static function ($value): string {
     return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
 };
+// Same time-of-day lock photos used on the attendance desk (mobile account hero).
+$psHeroWallpaperFile = 'att-hero-morning.jpg';
+try {
+    $psHeroHour = (int) (new DateTime('now', new DateTimeZone('Africa/Dar_es_Salaam')))->format('G');
+    if ($psHeroHour >= 17) {
+        $psHeroWallpaperFile = 'att-hero-dusk.jpg';
+    } elseif ($psHeroHour >= 11) {
+        $psHeroWallpaperFile = 'att-hero-noon.jpg';
+    }
+} catch (Throwable $e) {
+    $psHeroWallpaperFile = 'att-hero-morning.jpg';
+}
+$psHeroWallpaperPath = '/assets/att-lock/v1/' . $psHeroWallpaperFile . '?v=20261125lock1';
+$psHeroWallpaperUrl = function_exists('app_url')
+    ? (string) app_url($psHeroWallpaperPath)
+    : $psHeroWallpaperPath;
 $hideHeaderCompanyBranding = true;
 $hideHeaderThemeAndNotifications = true;
 $selectArrow = "background-image: url('data:image/svg+xml;charset=US-ASCII,%3Csvg%20xmlns%3D%22http://www.w3.org/2000/svg%22%20width%3D%2224%22%20height%3D%2224%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%2394a3b8%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpolyline%20points%3D%226%209%2012%2015%2018%209%22%3E%3C/polyline%3E%3C/svg%3E'); background-size: 1.25rem; background-repeat: no-repeat; background-position: right 12px center;";
@@ -409,7 +425,7 @@ $psBiometricJsUrl = function_exists('app_url')
 })();
 </script>
 <?php
-$hideSidebar = true;
+$hideSidebar = false;
 $hideErpBreadcrumbs = true;
 require_once __DIR__ . '/../includes/header_employee.php';
 ?>
@@ -445,7 +461,18 @@ require_once __DIR__ . '/../includes/header_employee.php';
                         <path d="M15 6 9 12l6 6"/>
                     </svg>
                 </a>
-                <section class="ps-hero">
+                <section
+                    class="ps-hero"
+                    style="--ps-hero-photo: url('<?= $esc($psHeroWallpaperUrl) ?>')"
+                >
+                    <button
+                        type="button"
+                        class="ps-hero-menu-btn"
+                        onclick="typeof toggleNativeSidebar === 'function' && toggleNativeSidebar()"
+                        aria-label="Open menu"
+                    >
+                        <span class="erp-hamburger" aria-hidden="true"><span></span><span></span><span></span></span>
+                    </button>
                     <div class="ps-hero-main">
                         <div class="account-avatar-wrap">
                             <div class="account-avatar">
@@ -494,6 +521,7 @@ require_once __DIR__ . '/../includes/header_employee.php';
                             <li><a href="#change-password" data-ps-keywords="password security biometric face id unlock phone smartphone fingerprint passkey"><?= $psIgIcon('<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8.5a4 4 0 0 1 8 0V11"/><circle cx="12" cy="15.5" r="1.15"/>') ?><span class="ps-nav-text"><strong>Security</strong></span></a></li>
                             <li><a href="#digital-signature" data-ps-keywords="signature vouchers approvals draw"><?= $psIgIcon('<path d="M4 19.5h7.5"/><path d="M14.2 4.8l4.5 4.5"/><path d="M6.5 17.2 16.7 7a2.1 2.1 0 0 1 3 3L9.5 20.2 5 21.5z"/>') ?><span class="ps-nav-text"><strong>Signature</strong></span></a></li>
                             <li><a href="#personal-email" data-ps-keywords="email imap smtp mailbox"><?= $psIgIcon('<rect x="3.5" y="5.5" width="17" height="13" rx="2.5"/><path d="m5.5 8 6.5 5 6.5-5"/>') ?><span class="ps-nav-text"><strong>Email</strong></span></a></li>
+                            <li><a href="#ps-pref-notifications" data-ps-keywords="notification alerts bell modules email alerts"><?= $psIgIcon('<path d="M6.5 9.5a5.5 5.5 0 0 1 11 0c0 4.2 1.5 5.5 1.5 5.5H5s1.5-1.3 1.5-5.5"/><path d="M10 18.5a2 2 0 0 0 4 0"/>') ?><span class="ps-nav-text"><strong>Notifications</strong></span></a></li>
                             <li class="ps-nav-sep" aria-hidden="true"></li>
                             <li><a href="#ps-pref-ai" data-ps-keywords="ai agent briefing insights"><?= $psIgIcon('<path d="M12 3.5 13.7 8.3 18.5 10 13.7 11.7 12 16.5 10.3 11.7 5.5 10 10.3 8.3z"/><path d="M18.2 14.2 19 16.5 21.3 17.3 19 18.1 18.2 20.4 17.4 18.1 15.1 17.3 17.4 16.5z"/>') ?><span class="ps-nav-text"><strong>AI Agent</strong></span></a></li>
                             <li><a href="#ps-pref-appearance" data-ps-keywords="appearance theme font dark light"><?= $psIgIcon('<circle cx="12" cy="12" r="8.25"/><path d="M12 3.75v16.5A8.25 8.25 0 0 0 12 3.75z"/>') ?><span class="ps-nav-text"><strong>Appearance</strong></span></a></li>
@@ -692,6 +720,8 @@ require_once __DIR__ . '/../includes/header_employee.php';
                 </form>
                 <?php endif; ?>
             </section>
+
+            <?php require __DIR__ . '/includes/account-notification-settings.inc.php'; ?>
 
             <section class="editor-section ps-pref" id="ps-pref-ai" hidden>
                 <div class="section-header ps-sec-head">
@@ -1810,6 +1840,112 @@ function psNotify(message, type, durationMs) {
     });
     window.addEventListener('themeChanged', sync);
     sync();
+})();
+
+(function () {
+    var section = document.getElementById('ps-pref-notifications');
+    if (!section) return;
+    var api = section.getAttribute('data-notif-api') || '';
+    var statusEl = document.getElementById('psNotifStatus');
+    var countEl = document.getElementById('psNotifCount');
+    var noteEl = document.getElementById('psNotifNote');
+    var emailEl = document.getElementById('psNotifEmail');
+    var moduleRoot = document.getElementById('psNotifModules');
+    var enableAllBtn = document.getElementById('psNotifEnableAll');
+    var disableAllBtn = document.getElementById('psNotifDisableAll');
+    var saveTimer = null;
+    var busy = false;
+
+    function moduleInputs() {
+        return moduleRoot ? Array.prototype.slice.call(moduleRoot.querySelectorAll('input[data-notif-module]')) : [];
+    }
+
+    function readState() {
+        var modules = {};
+        moduleInputs().forEach(function (input) {
+            modules[input.getAttribute('data-notif-module')] = !!input.checked;
+        });
+        return {
+            modules: modules,
+            emailAlerts: !!(emailEl && emailEl.checked)
+        };
+    }
+
+    function updateCount() {
+        if (!countEl) return;
+        var inputs = moduleInputs();
+        var on = inputs.filter(function (input) { return input.checked; }).length;
+        countEl.textContent = on + ' of ' + inputs.length + ' modules enabled';
+    }
+
+    function setStatus(text, kind) {
+        if (!statusEl) return;
+        statusEl.textContent = text || '';
+        statusEl.classList.remove('is-saved', 'is-error');
+        if (kind) statusEl.classList.add(kind);
+    }
+
+    function persist() {
+        if (!api || busy) return;
+        busy = true;
+        setStatus('Saving…', '');
+        var state = readState();
+        fetch(api, {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: {
+                Accept: 'application/json',
+                'Content-Type': 'application/json',
+                'X-Requested-With': 'XMLHttpRequest'
+            },
+            body: JSON.stringify({
+                action: 'save_prefs',
+                modules: state.modules,
+                emailAlerts: state.emailAlerts
+            })
+        }).then(function (res) {
+            return res.text().then(function (text) {
+                var data = null;
+                try { data = text ? JSON.parse(text) : null; } catch (e) { data = null; }
+                if (!res.ok || !data || !data.ok) {
+                    throw new Error((data && data.error) || ('Save failed (' + res.status + ')'));
+                }
+                setStatus('Saved', 'is-saved');
+                if (noteEl) noteEl.textContent = 'Changes apply to your in-app alerts.';
+                setTimeout(function () {
+                    if (statusEl && statusEl.textContent === 'Saved') setStatus('', '');
+                }, 1600);
+            });
+        }).catch(function (err) {
+            setStatus('Could not save', 'is-error');
+            if (noteEl) noteEl.textContent = (err && err.message) ? err.message : 'Could not save settings.';
+        }).finally(function () {
+            busy = false;
+        });
+    }
+
+    function queueSave() {
+        updateCount();
+        if (saveTimer) clearTimeout(saveTimer);
+        saveTimer = setTimeout(persist, 350);
+    }
+
+    function setAll(on) {
+        moduleInputs().forEach(function (input) { input.checked = !!on; });
+        queueSave();
+    }
+
+    if (moduleRoot) {
+        moduleRoot.addEventListener('change', function (e) {
+            if (e.target && e.target.matches('input[data-notif-module]')) queueSave();
+        });
+    }
+    if (emailEl) {
+        emailEl.addEventListener('change', queueSave);
+    }
+    if (enableAllBtn) enableAllBtn.addEventListener('click', function () { setAll(true); });
+    if (disableAllBtn) disableAllBtn.addEventListener('click', function () { setAll(false); });
+    updateCount();
 })();
 
 (function () {

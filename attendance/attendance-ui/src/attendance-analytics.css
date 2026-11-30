@@ -112,6 +112,85 @@
   cursor: wait;
 }
 
+.att-analytics-export-wrap {
+  position: relative;
+}
+
+.att-analytics-export-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  border: 1px solid #e2e8f0;
+  border-radius: 999px;
+  background: #fff;
+  color: #334155;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  padding: 0.45rem 0.95rem;
+  cursor: pointer;
+  font-family: inherit;
+  white-space: nowrap;
+}
+
+.att-analytics-export-btn:hover,
+.att-analytics-export-btn.is-active {
+  background: #f8fafc;
+  border-color: #cbd5e1;
+  color: #0f172a;
+}
+
+.att-analytics-export-btn:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+.att-analytics-export-menu {
+  display: none;
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  min-width: 168px;
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 0.35rem;
+  z-index: 40;
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.1);
+}
+
+.att-analytics-export-menu.is-open {
+  display: block;
+}
+
+.att-analytics-export-menu button {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 0.5rem;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: #334155;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  padding: 0.55rem 0.75rem;
+  cursor: pointer;
+  font-family: inherit;
+  text-align: left;
+}
+
+.att-analytics-export-menu button:hover {
+  background: #f1f5f9;
+  color: #0f172a;
+}
+
+.att-analytics-export-menu button i {
+  width: 1rem;
+  text-align: center;
+  color: #64748b;
+}
+
 .att-analytics-kpi-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -1251,6 +1330,32 @@ html[data-theme="dark"] .att-analytics-about-btn {
 html[data-theme="dark"] .att-analytics-about-btn:hover,
 html[data-theme="dark"] .att-analytics-about-btn.is-active {
   color: #e2e8f0;
+}
+html[data-theme="dark"] .att-analytics-export-btn {
+  background: #0f172a;
+  border-color: #1e293b;
+  color: #cbd5e1;
+}
+html[data-theme="dark"] .att-analytics-export-btn:hover,
+html[data-theme="dark"] .att-analytics-export-btn.is-active {
+  background: #1e293b;
+  border-color: #334155;
+  color: #f8fafc;
+}
+html[data-theme="dark"] .att-analytics-export-menu {
+  background: #0f172a;
+  border-color: #1e293b;
+  box-shadow: 0 12px 28px rgba(2, 6, 23, 0.45);
+}
+html[data-theme="dark"] .att-analytics-export-menu button {
+  color: #e2e8f0;
+}
+html[data-theme="dark"] .att-analytics-export-menu button:hover {
+  background: #1e293b;
+  color: #f8fafc;
+}
+html[data-theme="dark"] .att-analytics-export-menu button i {
+  color: #94a3b8;
 }
 html[data-theme="dark"] .att-analytics-about-pop {
   background: #0f172a;

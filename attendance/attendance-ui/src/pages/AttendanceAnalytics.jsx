@@ -58,6 +58,278 @@ function formatShortDate(value) {
   return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 }
 
+function csvEscape(value) {
+  const str = value == null ? '' : String(value);
+  if (/[",\n\r]/.test(str)) return `"${str.replace(/"/g, '""')}"`;
+  return str;
+}
+
+function downloadTextFile(filename, content, mime = 'text/csv;charset=utf-8') {
+  const blob = new Blob([content], { type: mime });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}
+
+function buildAnalyticsExportRows({
+  isTeam,
+  metrics = {},
+  employeeTotals = [],
+  personalKpi = null,
+  daily = null,
+  weekly = null,
+  rangeLabel = '',
+  scopeLabel = '',
+}) {
+  const summaryRows = [
+    ['Section', 'Metric', 'Value'],
+    ['Summary', 'Scope', scopeLabel],
+    ['Summary', 'Period', rangeLabel],
+    ['Summary', 'Attendance rate', `${Number(metrics.attendanceRate || 0)}%`],
+    ['Summary', 'Punctuality', `${Number(metrics.punctualityScore || 0)}%`],
+    ['Summary', 'Late sign-ins', Number(metrics.lateDays || 0)],
+    ['Summary', 'Missed sign-outs', Number(metrics.missedSignOuts || 0)],
+    ['Summary', 'Avg hours/day', `${Number(metrics.avgHoursPerDay || 0)}h`],
+    ['Summary', 'Total hours', `${Number(metrics.totalHours || 0)}h`],
+    ['Summary', 'Total overtime', `${Number(metrics.totalOt || 0)}h`],
+  ];
+
+  if (isTeam) {
+    summaryRows.push(
+      ['Summary', 'Active members', Number(metrics.activeMembers || 0)],
+      ['Summary', 'Team headcount', Number(metrics.teamHeadcount || 0)],
+      ['Summary', 'Clock-ins', Number(metrics.presentDays || 0)],
+      ['Summary', 'Expected slots', Number(metrics.expectedSlots || 0)]
+    );
+  } else {
+    summaryRows.push(
+      ['Summary', 'Present days', Number(metrics.presentDays || 0)],
+      ['Summary', 'Working days', Number(metrics.workingDays || 0)],
+      ['Summary', 'Longest streak', `${Number(metrics.longestStreak || 0)} days`],
+      ['Summary', 'Current streak', `${Number(metrics.currentStreak || 0)} days`]
+    );
+  }
+
+  const employeeRows = [['Section', 'Employee', 'Hours', 'KPI points', 'Punctuality %', 'Late sign-ins', 'Missed sign-outs', 'Attendance pts', 'Daily task pts', 'Weekly task pts']];
+  if (isTeam) {
+    employeeTotals.forEach((emp) => {
+      const bd = emp.kpiBreakdown || {};
+      employeeRows.push([
+        'Employees',
+        emp.name || '',
+        Number(emp.hours || 0),
+        Number(emp.kpiPoints || 0),
+        emp.punctuality != null ? Number(emp.punctuality) : '',
+        Number(emp.lateIns || 0),
+        Number(emp.missedOuts || 0),
+        Number(bd.attendance || 0),
+        Number(bd.dailyTasks || 0),
+        Number(bd.weeklyTasks || 0),
+      ]);
+    });
+  }
+
+  const personalRows = [['Section', 'Metric', 'Value']];
+  if (!isTeam && personalKpi) {
+    personalRows.push(
+      ['Personal KPI', 'Total', `${Number(personalKpi.kpiPoints || 0)}/100`],
+      ['Personal KPI', 'Grade', personalKpi.grade || ''],
+      ['Personal KPI', 'Attendance', `${Number(personalKpi.kpiBreakdown?.attendance || 0)}/40`],
+      ['Personal KPI', 'Daily tasks', `${Number(personalKpi.kpiBreakdown?.dailyTasks || 0)}/30`],
+      ['Personal KPI', 'Weekly tasks', `${Number(personalKpi.kpiBreakdown?.weeklyTasks || 0)}/30`],
+      ['Personal KPI', 'Daily completed', Number(personalKpi.kpiBreakdown?.dailyCompleted || 0)],
+      [
+        'Personal KPI',
+        'Weekly completed',
+        `${Number(personalKpi.kpiBreakdown?.weeklyCompleted || 0)}/${Number(personalKpi.kpiBreakdown?.weeklyTotal || 0)}`,
+      ]
+    );
+  }
+
+  const seriesRows = [['Section', 'Label', 'Hours']];
+  if (!isTeam) {
+    (daily?.labels || []).forEach((label, idx) => {
+      seriesRows.push(['Daily hours', label, Number(daily?.values?.[idx] || 0)]);
+    });
+    (weekly?.labels || []).forEach((label, idx) => {
+      seriesRows.push(['Weekly hours', label, Number(weekly?.values?.[idx] || 0)]);
+    });
+  }
+
+  return { summaryRows, employeeRows, personalRows, seriesRows };
+}
+
+function rowsToCsv(sections) {
+  const lines = [];
+  sections.forEach((rows, sectionIdx) => {
+    if (!rows || rows.length <= 1) return;
+    if (sectionIdx > 0 && lines.length) lines.push('');
+    rows.forEach((row) => lines.push(row.map(csvEscape).join(',')));
+  });
+  return `\uFEFF${lines.join('\n')}`;
+}
+
+function openAnalyticsPdf({
+  title,
+  rangeLabel,
+  scopeLabel,
+  metrics = {},
+  isTeam,
+  employeeTotals = [],
+  personalKpi = null,
+  daily = null,
+  weekly = null,
+}) {
+  const esc = (value) =>
+    String(value ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+
+  const metricItems = [
+    ['Attendance rate', `${Number(metrics.attendanceRate || 0)}%`],
+    ['Punctuality', `${Number(metrics.punctualityScore || 0)}%`],
+    ['Late sign-ins', Number(metrics.lateDays || 0)],
+    ['Missed sign-outs', Number(metrics.missedSignOuts || 0)],
+    ['Avg hours/day', `${Number(metrics.avgHoursPerDay || 0)}h`],
+    ['Total hours', `${Number(metrics.totalHours || 0)}h`],
+    ['Total overtime', `${Number(metrics.totalOt || 0)}h`],
+  ];
+  if (isTeam) {
+    metricItems.push(
+      ['Active members', `${Number(metrics.activeMembers || 0)} / ${Number(metrics.teamHeadcount || 0)}`],
+      ['Clock-ins / slots', `${Number(metrics.presentDays || 0)} / ${Number(metrics.expectedSlots || 0)}`]
+    );
+  } else {
+    metricItems.push(
+      ['Present / working days', `${Number(metrics.presentDays || 0)} / ${Number(metrics.workingDays || 0)}`],
+      ['Longest streak', `${Number(metrics.longestStreak || 0)} days`]
+    );
+  }
+
+  let bodyHtml = `
+    <h1>${esc(title)}</h1>
+    <p class="meta">${esc(scopeLabel)} · ${esc(rangeLabel)}</p>
+    <h2>Summary</h2>
+    <table>
+      <thead><tr><th>Metric</th><th>Value</th></tr></thead>
+      <tbody>
+        ${metricItems
+          .map(([label, value]) => `<tr><td>${esc(label)}</td><td>${esc(value)}</td></tr>`)
+          .join('')}
+      </tbody>
+    </table>
+  `;
+
+  if (isTeam && employeeTotals.length) {
+    bodyHtml += `
+      <h2>Employees</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Employee</th><th>Hours</th><th>KPI</th><th>Punctuality</th>
+            <th>Late</th><th>Missed outs</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${employeeTotals
+            .map((emp) => {
+              const punct = emp.punctuality != null ? `${Number(emp.punctuality).toFixed(0)}%` : '-';
+              return `<tr>
+                <td>${esc(emp.name || '')}</td>
+                <td>${esc(Number(emp.hours || 0))}</td>
+                <td>${esc(Number(emp.kpiPoints || 0))}</td>
+                <td>${esc(punct)}</td>
+                <td>${esc(Number(emp.lateIns || 0))}</td>
+                <td>${esc(Number(emp.missedOuts || 0))}</td>
+              </tr>`;
+            })
+            .join('')}
+        </tbody>
+      </table>
+    `;
+  }
+
+  if (!isTeam && personalKpi) {
+    bodyHtml += `
+      <h2>Personal KPI</h2>
+      <table>
+        <thead><tr><th>Metric</th><th>Value</th></tr></thead>
+        <tbody>
+          <tr><td>Total</td><td>${esc(`${Number(personalKpi.kpiPoints || 0)}/100`)}</td></tr>
+          <tr><td>Grade</td><td>${esc(personalKpi.grade || '-')}</td></tr>
+          <tr><td>Attendance</td><td>${esc(`${Number(personalKpi.kpiBreakdown?.attendance || 0)}/40`)}</td></tr>
+          <tr><td>Daily tasks</td><td>${esc(`${Number(personalKpi.kpiBreakdown?.dailyTasks || 0)}/30`)}</td></tr>
+          <tr><td>Weekly tasks</td><td>${esc(`${Number(personalKpi.kpiBreakdown?.weeklyTasks || 0)}/30`)}</td></tr>
+        </tbody>
+      </table>
+    `;
+  }
+
+  if (!isTeam) {
+    const dailyPairs = (daily?.labels || []).map((label, idx) => [label, Number(daily?.values?.[idx] || 0)]);
+    const weeklyPairs = (weekly?.labels || []).map((label, idx) => [label, Number(weekly?.values?.[idx] || 0)]);
+    if (dailyPairs.length) {
+      bodyHtml += `
+        <h2>Daily hours</h2>
+        <table>
+          <thead><tr><th>Date</th><th>Hours</th></tr></thead>
+          <tbody>
+            ${dailyPairs.map(([label, value]) => `<tr><td>${esc(label)}</td><td>${esc(value)}</td></tr>`).join('')}
+          </tbody>
+        </table>
+      `;
+    }
+    if (weeklyPairs.length) {
+      bodyHtml += `
+        <h2>Weekly distribution</h2>
+        <table>
+          <thead><tr><th>Day</th><th>Hours</th></tr></thead>
+          <tbody>
+            ${weeklyPairs.map(([label, value]) => `<tr><td>${esc(label)}</td><td>${esc(value)}</td></tr>`).join('')}
+          </tbody>
+        </table>
+      `;
+    }
+  }
+
+  const html = `<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>${esc(title)}</title>
+  <style>
+    body { font-family: Segoe UI, Arial, sans-serif; color: #0f172a; margin: 24px; }
+    h1 { font-size: 20px; margin: 0 0 4px; }
+    h2 { font-size: 14px; margin: 22px 0 8px; }
+    .meta { color: #64748b; margin: 0 0 16px; font-size: 12px; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th, td { border: 1px solid #e2e8f0; padding: 6px 8px; text-align: left; }
+    th { background: #f8fafc; }
+    @media print { body { margin: 12px; } }
+  </style>
+</head>
+<body>
+  ${bodyHtml}
+  <script>window.onload = function () { window.focus(); window.print(); };</script>
+</body>
+</html>`;
+
+  const win = window.open('', '_blank');
+  if (!win) {
+    throw new Error('Pop-up blocked. Allow pop-ups to export PDF.');
+  }
+  win.document.open();
+  win.document.write(html);
+  win.document.close();
+}
+
 function aggregateEmployeeTotals(series = [], labels = [], fromDate = '', toDate = '') {
   const n = labels.length;
   if (!n) return [];
@@ -254,7 +526,10 @@ export default function AttendanceAnalytics({ data }) {
   const [showMetricDetails, setShowMetricDetails] = useState(false);
   const [showDailyTaskList, setShowDailyTaskList] = useState(false);
   const [showWeeklyTaskList, setShowWeeklyTaskList] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
+  const [exportError, setExportError] = useState('');
   const kpiAboutRef = useRef(null);
+  const exportWrapRef = useRef(null);
 
   useEffect(() => {
     const start = String(state.range?.start || '');
@@ -264,7 +539,7 @@ export default function AttendanceAnalytics({ data }) {
   }, [state.range?.start, state.range?.end]);
 
   useEffect(() => {
-    if (!showKpiAbout && openMetric == null && openPunct == null) return undefined;
+    if (!showKpiAbout && openMetric == null && openPunct == null && !exportOpen) return undefined;
     const onDocPointer = (event) => {
       const target = event.target;
       if (!(target instanceof Element)) {
@@ -275,12 +550,19 @@ export default function AttendanceAnalytics({ data }) {
         setShowMetricDetails(false);
         setShowDailyTaskList(false);
         setShowWeeklyTaskList(false);
+        setExportOpen(false);
         return;
       }
       if (showKpiAbout) {
         const aboutRoot = kpiAboutRef.current;
         if (!aboutRoot || !aboutRoot.contains(target)) {
           setShowKpiAbout(false);
+        }
+      }
+      if (exportOpen) {
+        const exportRoot = exportWrapRef.current;
+        if (!exportRoot || !exportRoot.contains(target)) {
+          setExportOpen(false);
         }
       }
       if (openMetric != null && !target.closest('.att-analytics-kpi-wrap') && !target.closest('.att-analytics-punct-modal-card')) {
@@ -303,6 +585,7 @@ export default function AttendanceAnalytics({ data }) {
         setShowMetricDetails(false);
         setShowDailyTaskList(false);
         setShowWeeklyTaskList(false);
+        setExportOpen(false);
       }
     };
     document.addEventListener('pointerdown', onDocPointer, true);
@@ -311,7 +594,7 @@ export default function AttendanceAnalytics({ data }) {
       document.removeEventListener('pointerdown', onDocPointer, true);
       document.removeEventListener('keydown', onKey, true);
     };
-  }, [showKpiAbout, openMetric, openPunct]);
+  }, [showKpiAbout, openMetric, openPunct, exportOpen]);
 
   const metrics = state.metrics || {};
   const daily = state.charts?.daily || { labels: [], values: [] };
@@ -512,7 +795,7 @@ export default function AttendanceAnalytics({ data }) {
     const hasExplicitRange = start !== undefined && end !== undefined;
     const nextStart = hasExplicitRange ? String(start || '') : '';
     const nextEnd = hasExplicitRange ? String(end || '') : '';
-    const usingCustomRange = nextScope === 'team' && hasExplicitRange && nextStart !== '' && nextEnd !== '';
+    const usingCustomRange = hasExplicitRange && nextStart !== '' && nextEnd !== '';
     if (
       nextPeriod === state.period &&
       nextScope === state.scope &&
@@ -526,7 +809,8 @@ export default function AttendanceAnalytics({ data }) {
       usingCustomRange &&
       nextStart === String(state.range?.start || '') &&
       nextEnd === String(state.range?.end || '') &&
-      nextScope === state.scope
+      nextScope === state.scope &&
+      period == null
     ) {
       return;
     }
@@ -568,7 +852,7 @@ export default function AttendanceAnalytics({ data }) {
       url.searchParams.set('period', String(payload.period || nextPeriod));
       url.searchParams.set('scope', payload.scope === 'team' ? 'team' : 'personal');
       url.searchParams.set('module', 'attendance');
-      if (payload.scope === 'team' && payload.range?.start && payload.range?.end) {
+      if (payload.range?.start && payload.range?.end) {
         url.searchParams.set('start', String(payload.range.start));
         url.searchParams.set('end', String(payload.range.end));
       } else {
@@ -589,7 +873,7 @@ export default function AttendanceAnalytics({ data }) {
     setBarFrom(next);
     if (nextTo !== barTo) setBarTo(nextTo);
     if (next && nextTo) {
-      loadAnalytics({ scope: 'team', start: next, end: nextTo });
+      loadAnalytics({ scope: state.scope, start: next, end: nextTo });
     }
   };
 
@@ -599,7 +883,96 @@ export default function AttendanceAnalytics({ data }) {
     setBarTo(next);
     if (nextFrom !== barFrom) setBarFrom(nextFrom);
     if (next && nextFrom) {
-      loadAnalytics({ scope: 'team', start: nextFrom, end: next });
+      loadAnalytics({ scope: state.scope, start: nextFrom, end: next });
+    }
+  };
+
+  const toYmdLocal = (dateObj) => {
+    const y = dateObj.getFullYear();
+    const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+    const d = String(dateObj.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  };
+
+  const applyPeriodPreset = (days) => {
+    const periodDays = Number(days) || 30;
+    const maxBound = chartMaxDate || toYmdLocal(new Date());
+    const end = new Date(`${maxBound}T12:00:00`);
+    if (Number.isNaN(end.getTime())) {
+      loadAnalytics({ period: periodDays, scope: 'personal' });
+      return;
+    }
+    const start = new Date(end);
+    start.setDate(start.getDate() - Math.max(0, periodDays - 1));
+    const startStr = toYmdLocal(start);
+    const endStr = toYmdLocal(end);
+    setBarFrom(startStr);
+    setBarTo(endStr);
+    loadAnalytics({ period: periodDays, scope: 'personal', start: startStr, end: endStr });
+  };
+
+  const activePeriodPreset = useMemo(() => {
+    if (isTeam) return null;
+    const start = String(barFrom || state.range?.start || '');
+    const end = String(barTo || state.range?.end || '');
+    if (!start || !end) return Number(state.period) || null;
+    const startDate = new Date(`${start}T12:00:00`);
+    const endDate = new Date(`${end}T12:00:00`);
+    if (Number.isNaN(startDate.getTime()) || Number.isNaN(endDate.getTime())) {
+      return Number(state.period) || null;
+    }
+    const days = Math.round((endDate.getTime() - startDate.getTime()) / 86400000) + 1;
+    const today = String(chartMaxDate || '');
+    if (today && end === today && [7, 30, 90].includes(days)) return days;
+    return null;
+  }, [isTeam, barFrom, barTo, state.range?.start, state.range?.end, state.period, chartMaxDate]);
+
+  const exportRangeLabel = isTeam
+    ? barRangeLabel
+    : state.range?.start && state.range?.end
+      ? `${formatDate(state.range.start)} - ${formatDate(state.range.end)}`
+      : barRangeLabel;
+  const exportScopeLabel = isTeam ? 'Team' : 'Personal';
+  const exportStamp = (() => {
+    const start = String((isTeam ? barFrom : state.range?.start) || state.range?.start || '');
+    const end = String((isTeam ? barTo : state.range?.end) || state.range?.end || '');
+    if (start && end) return `${start}_to_${end}`;
+    return new Date().toISOString().slice(0, 10);
+  })();
+
+  const runExport = (format) => {
+    setExportError('');
+    setExportOpen(false);
+    try {
+      const payload = {
+        isTeam,
+        metrics,
+        employeeTotals,
+        personalKpi,
+        daily,
+        weekly,
+        rangeLabel: exportRangeLabel,
+        scopeLabel: exportScopeLabel,
+      };
+      if (format === 'csv') {
+        const { summaryRows, employeeRows, personalRows, seriesRows } = buildAnalyticsExportRows(payload);
+        const csv = rowsToCsv([summaryRows, employeeRows, personalRows, seriesRows]);
+        downloadTextFile(`attendance_analytics_${exportScopeLabel.toLowerCase()}_${exportStamp}.csv`, csv);
+        return;
+      }
+      openAnalyticsPdf({
+        title: 'Attendance analytics',
+        rangeLabel: exportRangeLabel,
+        scopeLabel: exportScopeLabel,
+        metrics,
+        isTeam,
+        employeeTotals,
+        personalKpi,
+        daily,
+        weekly,
+      });
+    } catch (err) {
+      setExportError(err instanceof Error ? err.message : 'Export failed.');
     }
   };
 
@@ -608,36 +981,28 @@ export default function AttendanceAnalytics({ data }) {
       <div className="att-analytics">
         <div className="att-analytics-header">
           <div className="att-analytics-header-range">
-            {isTeam ? (
-              <div className="att-analytics-date-range" aria-label="Stats date range">
-                <label className="att-analytics-date-field">
-                  <input
-                    type="date"
-                    value={barFrom || chartMinDate}
-                    min={chartMinDate || undefined}
-                    max={barTo || chartMaxDate || undefined}
-                    onChange={(e) => onBarFromChange(e.target.value)}
-                    aria-label="From date"
-                  />
-                </label>
-                <label className="att-analytics-date-field">
-                  <input
-                    type="date"
-                    value={barTo || chartMaxDate}
-                    min={barFrom || chartMinDate || undefined}
-                    max={chartMaxDate || undefined}
-                    onChange={(e) => onBarToChange(e.target.value)}
-                    aria-label="To date"
-                  />
-                </label>
-              </div>
-            ) : (
-              <p className="att-analytics-sub att-analytics-sub--solo">
-                {state.range?.start && state.range?.end
-                  ? `${formatDate(state.range.start)} - ${formatDate(state.range.end)}`
-                  : 'Your attendance performance'}
-              </p>
-            )}
+            <div className="att-analytics-date-range" aria-label="Stats date range">
+              <label className="att-analytics-date-field">
+                <input
+                  type="date"
+                  value={barFrom || chartMinDate}
+                  min={chartMinDate || undefined}
+                  max={barTo || chartMaxDate || undefined}
+                  onChange={(e) => onBarFromChange(e.target.value)}
+                  aria-label="From date"
+                />
+              </label>
+              <label className="att-analytics-date-field">
+                <input
+                  type="date"
+                  value={barTo || chartMaxDate}
+                  min={barFrom || chartMinDate || undefined}
+                  max={chartMaxDate || undefined}
+                  onChange={(e) => onBarToChange(e.target.value)}
+                  aria-label="To date"
+                />
+              </label>
+            </div>
           </div>
           <div className="att-analytics-header-controls">
             <div className="att-analytics-periods" role="tablist" aria-label="Stats scope">
@@ -662,20 +1027,47 @@ export default function AttendanceAnalytics({ data }) {
                     key={opt.value}
                     type="button"
                     role="tab"
-                    aria-selected={Number(state.period) === Number(opt.value)}
-                    className={`att-analytics-period${Number(state.period) === Number(opt.value) ? ' is-active' : ''}`}
+                    aria-selected={Number(activePeriodPreset) === Number(opt.value)}
+                    className={`att-analytics-period${Number(activePeriodPreset) === Number(opt.value) ? ' is-active' : ''}`}
                     disabled={busy}
-                    onClick={() => loadAnalytics({ period: opt.value })}
+                    onClick={() => applyPeriodPreset(opt.value)}
                   >
                     {opt.label}
                   </button>
                 ))}
               </div>
             ) : null}
+            <div className="att-analytics-export-wrap" ref={exportWrapRef}>
+              <button
+                type="button"
+                className={`att-analytics-export-btn${exportOpen ? ' is-active' : ''}`}
+                aria-expanded={exportOpen}
+                aria-haspopup="menu"
+                disabled={busy}
+                onClick={() => {
+                  setExportError('');
+                  setExportOpen((v) => !v);
+                }}
+              >
+                <i className="fas fa-download" aria-hidden="true" />
+                Export
+              </button>
+              <div className={`att-analytics-export-menu${exportOpen ? ' is-open' : ''}`} role="menu">
+                <button type="button" role="menuitem" onClick={() => runExport('csv')}>
+                  <i className="fas fa-file-csv" aria-hidden="true" />
+                  Export CSV
+                </button>
+                <button type="button" role="menuitem" onClick={() => runExport('pdf')}>
+                  <i className="fas fa-file-pdf" aria-hidden="true" />
+                  Export PDF
+                </button>
+              </div>
+            </div>
           </div>
         </div>
 
         {error ? <div className="att-desk-error">{error}</div> : null}
+        {exportError ? <div className="att-desk-error">{exportError}</div> : null}
 
         <section className="att-analytics-kpi-grid" aria-label="Summary">
           {metricCards.map((card) => {

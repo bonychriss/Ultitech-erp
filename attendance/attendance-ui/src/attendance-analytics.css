@@ -197,6 +197,14 @@
   gap: 0.45rem;
   margin-bottom: 0.85rem;
 }
+.att-analytics-kpi-grid--personal {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+@media (max-width: 991.98px) {
+  .att-analytics-kpi-grid--personal {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
 
 .att-analytics-kpi-wrap {
   position: relative;
@@ -1538,7 +1546,8 @@ html[data-theme="dark"] .att-analytics-about-pop {
 }
 
 @media (max-width: 575.98px) {
-  .att-analytics-kpi-grid {
+  .att-analytics-kpi-grid,
+  .att-analytics-kpi-grid--personal {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .att-analytics-charts {

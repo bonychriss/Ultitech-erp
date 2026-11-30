@@ -1965,8 +1965,12 @@ class Attendance {
         $presentDays = 0;
         $lateDays = 0;
         $missedSignOuts = 0;
+        $earlyOuts = 0;
         $totalHours = 0.0;
         $totalOt = 0.0;
+        $weekdayOt = 0.0;
+        $weekendOt = 0.0;
+        $undertimeHours = 0.0;
         $otDays = 0;
         $longestStreak = 0;
         $currentStreak = 0;
@@ -1983,8 +1987,10 @@ class Attendance {
         $signOutSumAll = 0.0;
         // Always score against real calendar today (open sessions today are not missed yet).
         $todayStr = (new DateTime('now', $tz))->format('Y-m-d');
+        $startTimeStr = (string) ($this->settings['start_time'] ?? '09:00:00');
         $endTimeStr = (string) ($this->settings['end_time'] ?? '17:00:00');
         $graceMinutes = (int) ($this->settings['grace_period_minutes'] ?? 15);
+        $scheduledHoursPerDay = $this->computeScheduledHoursPerDay($startTimeStr, $endTimeStr);
 
         foreach ($records as $record) {
             $date = (string) ($record['date'] ?? '');
@@ -2030,6 +2036,12 @@ class Attendance {
             $dailyOt[$date] = round($dailyOt[$date] + $ot, 2);
 
             $dayKey = date('D', strtotime($date));
+            $isWeekend = in_array($dayKey, ['Sat', 'Sun'], true);
+            if ($isWeekend) {
+                $weekendOt += $ot;
+            } else {
+                $weekdayOt += $ot;
+            }
             if (isset($weeklyData[$dayKey])) {
                 $weeklyData[$dayKey] += $hours;
             }
@@ -2051,6 +2063,21 @@ class Attendance {
             $punctDaysAll++;
             if ($dayScore['missedOut']) {
                 $missedSignOuts++;
+            }
+            if ($dayScore['earlyOut']) {
+                $earlyOuts++;
+            }
+
+            // Undertime only on completed weekday shifts below the scheduled length.
+            if (
+                !$isWeekend
+                && !$dayScore['missedOut']
+                && $this->hasValidAttendanceTimeOut($record['time_out'] ?? null)
+                && $scheduledHoursPerDay > 0
+                && $hours > 0
+                && $hours < $scheduledHoursPerDay
+            ) {
+                $undertimeHours += ($scheduledHoursPerDay - $hours);
             }
 
             if ($scope === 'team' && $recUserId > 0) {
@@ -2400,12 +2427,18 @@ class Attendance {
                 'activeMembers' => $activeMembers,
                 'punctualityScore' => $punctualityScore,
                 'lateDays' => $lateDays,
+                'earlyOuts' => $earlyOuts,
                 'missedSignOuts' => $missedSignOuts,
+                'irregularDays' => $missedSignOuts,
                 'longestStreak' => $longestStreak,
                 'currentStreak' => $currentStreak,
                 'avgHoursPerDay' => $avgHoursPerDay,
                 'totalHours' => round($totalHours, 1),
                 'totalOt' => round($totalOt, 1),
+                'weekdayOt' => round($weekdayOt, 1),
+                'weekendOt' => round($weekendOt, 1),
+                'undertimeHours' => round($undertimeHours, 1),
+                'scheduledHoursPerDay' => round($scheduledHoursPerDay, 1),
                 'otDays' => $otDays,
                 'avgOtPerDay' => $otDays > 0 ? round($totalOt / $otDays, 1) : 0.0,
             ],
@@ -2876,6 +2909,26 @@ class Attendance {
         }
 
         return $items;
+    }
+
+    /**
+     * Scheduled shift length in hours from attendance settings.
+     */
+    private function computeScheduledHoursPerDay(string $startTime, string $endTime): float
+    {
+        $startTs = strtotime('1970-01-01 ' . $startTime);
+        $endTs = strtotime('1970-01-01 ' . $endTime);
+        if ($startTs === false || $endTs === false) {
+            return 8.0;
+        }
+        if ($endTs <= $startTs) {
+            $endTs += 86400;
+        }
+        $hours = ($endTs - $startTs) / 3600;
+        if ($hours <= 0 || $hours > 24) {
+            return 8.0;
+        }
+        return round($hours, 2);
     }
 
     /**

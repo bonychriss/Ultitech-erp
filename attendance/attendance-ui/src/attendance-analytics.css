@@ -727,6 +727,10 @@
   background: #f1f5f9;
   border-color: #cbd5e1 !important;
 }
+a.att-analytics-punct-modal-action {
+  text-decoration: none;
+  box-sizing: border-box;
+}
 .att-analytics-task-list {
   margin-top: 0.75rem;
   max-height: 14rem;

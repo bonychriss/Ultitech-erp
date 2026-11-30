@@ -86,9 +86,13 @@ function buildAnalyticsExportRows({
     ['Summary', 'Attendance rate', `${Number(metrics.attendanceRate || 0)}%`],
     ['Summary', 'Punctuality', `${Number(metrics.punctualityScore || 0)}%`],
     ['Summary', 'Late sign-ins', Number(metrics.lateDays || 0)],
-    ['Summary', 'Missed sign-outs', Number(metrics.missedSignOuts || 0)],
+    ['Summary', 'Early departures', Number(metrics.earlyOuts || 0)],
+    ['Summary', 'Missed punches', Number(metrics.missedSignOuts || 0)],
     ['Summary', 'Avg hours/day', `${Number(metrics.avgHoursPerDay || 0)}h`],
     ['Summary', 'Total hours', `${Number(metrics.totalHours || 0)}h`],
+    ['Summary', 'Weekday overtime', `${Number(metrics.weekdayOt || 0)}h`],
+    ['Summary', 'Weekend / holiday OT', `${Number(metrics.weekendOt || 0)}h`],
+    ['Summary', 'Undertime / deficit', `${Number(metrics.undertimeHours || 0)}h`],
     ['Summary', 'Total overtime', `${Number(metrics.totalOt || 0)}h`],
   ];
 
@@ -628,13 +632,15 @@ export default function AttendanceAnalytics({ data }) {
         key: 'punctual',
         label: 'Punctuality',
         value: `${Number(metrics.punctualityScore || 0)}%`,
-        lead: 'Sign-in and sign-out punctuality score for this period.',
+        lead: `${Number(metrics.lateDays || 0)} late arrival${Number(metrics.lateDays || 0) === 1 ? '' : 's'} and ${Number(metrics.earlyOuts || 0)} early departure${Number(metrics.earlyOuts || 0) === 1 ? '' : 's'} this period.`,
         details: [
           { label: 'Late sign-ins', value: String(Number(metrics.lateDays || 0)) },
-          { label: 'Missed sign-outs', value: String(Number(metrics.missedSignOuts || 0)) },
+          { label: 'Early departures', value: String(Number(metrics.earlyOuts || 0)) },
+          { label: 'Missed punches', value: String(Number(metrics.missedSignOuts || 0)) },
           { label: 'Longest streak', value: `${Number(metrics.longestStreak || 0)} days` },
+          { label: 'Current streak', value: `${Number(metrics.currentStreak || 0)} days` },
         ],
-        note: 'Late arrivals and forgotten clock-outs reduce this score.',
+        note: 'Missed punches are days with a forgotten clock-out (open sessions today are not counted yet).',
         icon: 'fa-clock',
         tone: 'green',
       },
@@ -642,17 +648,22 @@ export default function AttendanceAnalytics({ data }) {
         key: 'avg',
         label: 'Avg hours/day',
         value: `${Number(metrics.avgHoursPerDay || 0)}h`,
-        lead: 'Average hours worked per attendance day in this period.',
+        lead: `Against a ${Number(metrics.scheduledHoursPerDay || 8)}h scheduled day.`,
         details: [
           { label: 'Total hours', value: `${Number(metrics.totalHours || 0)}h` },
+          { label: 'Weekday overtime', value: `${Number(metrics.weekdayOt || 0)}h` },
+          { label: 'Weekend / holiday OT', value: `${Number(metrics.weekendOt || 0)}h` },
+          { label: 'Undertime / deficit', value: `${Number(metrics.undertimeHours || 0)}h` },
+          { label: 'Scheduled / day', value: `${Number(metrics.scheduledHoursPerDay || 8)}h` },
           { label: 'Present days', value: String(Number(metrics.presentDays || 0)) },
-          { label: 'Overtime', value: `${Number(metrics.totalOt || 0)}h` },
         ],
         note: isTeam
-          ? `${Number(metrics.activeMembers || 0)} of ${Number(metrics.teamHeadcount || 0)} members active`
-          : 'Remember to clock out so totals stay accurate.',
+          ? `${Number(metrics.activeMembers || 0)} of ${Number(metrics.teamHeadcount || 0)} members active. Undertime counts short completed weekday shifts only.`
+          : 'Undertime counts short completed weekday shifts only. Open or missed clock-outs are excluded.',
         icon: 'fa-hourglass-half',
         tone: 'sky',
+        href: !isTeam && initial.links?.overtime ? initial.links.overtime : null,
+        hrefLabel: 'Open overtime desk',
       },
     ];
 
@@ -684,7 +695,7 @@ export default function AttendanceAnalytics({ data }) {
     }
 
     return cards;
-  }, [metrics, isTeam, personalKpi]);
+  }, [metrics, isTeam, personalKpi, initial.links?.overtime]);
 
   const openMetricCard = useMemo(
     () => metricCards.find((card) => card.key === openMetric) || null,
@@ -1030,6 +1041,12 @@ export default function AttendanceAnalytics({ data }) {
                 ))}
               </ul>
               {openMetricCard.note ? <p className="att-analytics-punct-modal-note">{openMetricCard.note}</p> : null}
+              {openMetricCard.href ? (
+                <a className="att-analytics-punct-modal-action" href={openMetricCard.href}>
+                  <i className="fas fa-external-link-alt" aria-hidden="true" />
+                  {openMetricCard.hrefLabel || 'Open details'}
+                </a>
+              ) : null}
             </div>
           </div>
         ) : null}

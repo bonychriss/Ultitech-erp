@@ -307,6 +307,68 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.att-analytics-kpi--chip .att-analytics-kpi-hint {
+  margin-top: 0.05rem;
+  font-size: 0.68rem;
+  font-weight: 500;
+  color: #64748b;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.att-analytics-detail-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin: -0.15rem 0 0.95rem;
+}
+.att-analytics-detail-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  border: 1px solid #e2e8f0;
+  border-radius: 999px;
+  background: #fff;
+  color: #0f172a;
+  padding: 0.4rem 0.75rem;
+  font-family: inherit;
+  cursor: pointer;
+}
+.att-analytics-detail-pill:hover {
+  background: #f8fafc;
+  border-color: #cbd5e1;
+}
+.att-analytics-detail-pill-label {
+  font-size: 0.68rem;
+  font-weight: 500;
+  color: #64748b;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+.att-analytics-detail-pill strong {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: #0f172a;
+}
+html[data-theme="dark"] .att-analytics-kpi--chip .att-analytics-kpi-hint {
+  color: #94a3b8;
+}
+html[data-theme="dark"] .att-analytics-detail-pill {
+  background: #0f172a;
+  border-color: #1e293b;
+  color: #e2e8f0;
+}
+html[data-theme="dark"] .att-analytics-detail-pill:hover {
+  background: #1e293b;
+  border-color: #334155;
+}
+html[data-theme="dark"] .att-analytics-detail-pill-label {
+  color: #94a3b8;
+}
+html[data-theme="dark"] .att-analytics-detail-pill strong {
+  color: #f8fafc;
+}
 
 .att-analytics-kpi-value {
   margin-top: 0.15rem;

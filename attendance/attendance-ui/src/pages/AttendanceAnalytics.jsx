@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+﻿import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { postAttendanceAction } from '../api';
 import '../attendance-analytics.css';
 
@@ -215,7 +215,7 @@ function openAnalyticsPdf({
 
   let bodyHtml = `
     <h1>${esc(title)}</h1>
-    <p class="meta">${esc(scopeLabel)} · ${esc(rangeLabel)}</p>
+    <p class="meta">${esc(scopeLabel)} Â· ${esc(rangeLabel)}</p>
     <h2>Summary</h2>
     <table>
       <thead><tr><th>Metric</th><th>Value</th></tr></thead>
@@ -488,6 +488,7 @@ function EmployeeHoursBarChart({ employees = [], periodLabel = '', metric = 'hou
     </div>
   );
 }
+
 export default function AttendanceAnalytics({ data }) {
   const initial = data || {};
   const [state, setState] = useState(() => ({
@@ -497,15 +498,8 @@ export default function AttendanceAnalytics({ data }) {
       { value: 'personal', label: 'Personal' },
       { value: 'team', label: 'Team' },
     ],
-    periodOptions: initial.periodOptions || [
-      { value: 7, label: '7 Days' },
-      { value: 30, label: '30 Days' },
-      { value: 90, label: '90 Days' },
-    ],
     metrics: initial.metrics || {},
     charts: initial.charts || { daily: { labels: [], values: [] }, weekly: { labels: [], values: [] } },
-    insights: initial.insights || [],
-    history: initial.history || [],
     range: initial.range || {},
     rangeBounds: initial.rangeBounds || {},
     personalKpi: initial.personalKpi || null,
@@ -517,15 +511,10 @@ export default function AttendanceAnalytics({ data }) {
   const rangeBounds = state.rangeBounds || initial.rangeBounds || {};
   const dateMinBound = String(rangeBounds.min || '');
   const dateMaxBound = String(rangeBounds.max || '');
-  const [barMetric, setBarMetric] = useState('hours');
   const [employeeFilter, setEmployeeFilter] = useState('all');
   const [openMetric, setOpenMetric] = useState(null);
   const [openPunct, setOpenPunct] = useState(null);
   const [showKpiAbout, setShowKpiAbout] = useState(false);
-  const [showAttDistribution, setShowAttDistribution] = useState(false);
-  const [showMetricDetails, setShowMetricDetails] = useState(false);
-  const [showDailyTaskList, setShowDailyTaskList] = useState(false);
-  const [showWeeklyTaskList, setShowWeeklyTaskList] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
   const [exportError, setExportError] = useState('');
   const kpiAboutRef = useRef(null);
@@ -546,34 +535,22 @@ export default function AttendanceAnalytics({ data }) {
         setShowKpiAbout(false);
         setOpenMetric(null);
         setOpenPunct(null);
-        setShowAttDistribution(false);
-        setShowMetricDetails(false);
-        setShowDailyTaskList(false);
-        setShowWeeklyTaskList(false);
         setExportOpen(false);
         return;
       }
       if (showKpiAbout) {
         const aboutRoot = kpiAboutRef.current;
-        if (!aboutRoot || !aboutRoot.contains(target)) {
-          setShowKpiAbout(false);
-        }
+        if (!aboutRoot || !aboutRoot.contains(target)) setShowKpiAbout(false);
       }
       if (exportOpen) {
         const exportRoot = exportWrapRef.current;
-        if (!exportRoot || !exportRoot.contains(target)) {
-          setExportOpen(false);
-        }
+        if (!exportRoot || !exportRoot.contains(target)) setExportOpen(false);
       }
       if (openMetric != null && !target.closest('.att-analytics-kpi-wrap') && !target.closest('.att-analytics-punct-modal-card')) {
         setOpenMetric(null);
-        setShowMetricDetails(false);
       }
       if (openPunct != null && !target.closest('.att-analytics-punct-item') && !target.closest('.att-analytics-punct-modal-card')) {
         setOpenPunct(null);
-        setShowAttDistribution(false);
-        setShowDailyTaskList(false);
-        setShowWeeklyTaskList(false);
       }
     };
     const onKey = (event) => {
@@ -581,10 +558,6 @@ export default function AttendanceAnalytics({ data }) {
         setShowKpiAbout(false);
         setOpenMetric(null);
         setOpenPunct(null);
-        setShowAttDistribution(false);
-        setShowMetricDetails(false);
-        setShowDailyTaskList(false);
-        setShowWeeklyTaskList(false);
         setExportOpen(false);
       }
     };
@@ -616,9 +589,7 @@ export default function AttendanceAnalytics({ data }) {
   const employeeTotals = useMemo(() => {
     const series = teamLine.series || [];
     const filtered =
-      employeeFilter === 'all'
-        ? series
-        : series.filter((s) => String(s.id) === String(employeeFilter));
+      employeeFilter === 'all' ? series : series.filter((s) => String(s.id) === String(employeeFilter));
     return aggregateEmployeeTotals(filtered, teamLine.labels || [], barFrom, barTo);
   }, [teamLine.series, teamLine.labels, barFrom, barTo, employeeFilter]);
 
@@ -635,12 +606,8 @@ export default function AttendanceAnalytics({ data }) {
     return monthTitle;
   }, [barFrom, barTo, chartMinDate, chartMaxDate, monthTitle]);
 
-  const metricCards = useMemo(() => {
-    const presentHint = isTeam
-      ? `${Number(metrics.presentDays || 0)} clock-ins / ${Number(metrics.expectedSlots || 0)} slots`
-      : `${Number(metrics.presentDays || 0)} of ${Number(metrics.workingDays || 0)} days`;
-
-    return [
+  const metricCards = useMemo(
+    () => [
       {
         key: 'rate',
         label: 'Attendance rate',
@@ -657,15 +624,12 @@ export default function AttendanceAnalytics({ data }) {
             label: isTeam ? 'Expected slots' : 'Working days',
             value: String(Number(isTeam ? metrics.expectedSlots || 0 : metrics.workingDays || 0)),
           },
-          {
-            label: 'Attendance rate',
-            value: `${Number(metrics.attendanceRate || 0)}%`,
-          },
         ],
-        note: presentHint,
+        note: isTeam
+          ? `${Number(metrics.presentDays || 0)} clock-ins / ${Number(metrics.expectedSlots || 0)} slots`
+          : `${Number(metrics.presentDays || 0)} of ${Number(metrics.workingDays || 0)} days`,
         icon: 'fa-chart-line',
         tone: 'violet',
-        detailsToggle: 'Attendance breakdown',
       },
       {
         key: 'punctual',
@@ -673,89 +637,13 @@ export default function AttendanceAnalytics({ data }) {
         value: `${Number(metrics.punctualityScore || 0)}%`,
         lead: 'Sign-in and sign-out punctuality score for this period.',
         details: [
-          {
-            label: 'Punctuality score',
-            value: `${Number(metrics.punctualityScore || 0)}%`,
-          },
-          {
-            label: 'Late sign-ins',
-            value: String(Number(metrics.lateDays || 0)),
-          },
-          {
-            label: 'Missed sign-outs',
-            value: String(Number(metrics.missedSignOuts || 0)),
-          },
-          {
-            label: 'Longest streak',
-            value: `${Number(metrics.longestStreak || 0)} days`,
-          },
-          {
-            label: 'Current streak',
-            value: `${Number(metrics.currentStreak || 0)} days`,
-          },
+          { label: 'Late sign-ins', value: String(Number(metrics.lateDays || 0)) },
+          { label: 'Missed sign-outs', value: String(Number(metrics.missedSignOuts || 0)) },
+          { label: 'Longest streak', value: `${Number(metrics.longestStreak || 0)} days` },
         ],
         note: 'Late arrivals and forgotten clock-outs reduce this score.',
         icon: 'fa-clock',
         tone: 'green',
-        detailsToggle: 'Punctuality & streak',
-      },
-      {
-        key: isTeam ? 'members' : 'overtime',
-        label: isTeam ? 'Active members' : 'Overtime',
-        value: isTeam
-          ? `${Number(metrics.activeMembers || 0)}/${Number(metrics.teamHeadcount || 0)}`
-          : `${Number(metrics.totalOt || 0)}h`,
-        lead: isTeam
-          ? 'People who clocked in at least once during this period.'
-          : 'Total overtime hours recorded in this period.',
-        details: isTeam
-          ? [
-              {
-                label: 'Active members',
-                value: String(Number(metrics.activeMembers || 0)),
-              },
-              {
-                label: 'Team headcount',
-                value: String(Number(metrics.teamHeadcount || 0)),
-              },
-              {
-                label: 'Coverage',
-                value:
-                  Number(metrics.teamHeadcount || 0) > 0
-                    ? `${Math.round(
-                        (Number(metrics.activeMembers || 0) / Number(metrics.teamHeadcount || 0)) * 100
-                      )}%`
-                    : '-',
-              },
-              {
-                label: 'Team overtime',
-                value: `${Number(metrics.totalOt || 0)}h`,
-              },
-            ]
-          : [
-              {
-                label: 'Total overtime',
-                value: `${Number(metrics.totalOt || 0)}h`,
-              },
-              {
-                label: 'Present days',
-                value: String(Number(metrics.presentDays || 0)),
-              },
-              {
-                label: 'Avg OT / present day',
-                value:
-                  Number(metrics.presentDays || 0) > 0
-                    ? `${(Number(metrics.totalOt || 0) / Number(metrics.presentDays || 0)).toFixed(1)}h`
-                    : '0h',
-              },
-            ],
-        note: isTeam
-          ? 'Admins are excluded from team headcount.'
-          : 'Overtime is hours past the configured end time.',
-        icon: isTeam ? 'fa-users' : 'fa-business-time',
-        tone: 'amber',
-        detailsToggle: isTeam ? 'Member coverage' : 'Overtime details',
-        href: !isTeam && initial.links?.overtime ? initial.links.overtime : null,
       },
       {
         key: 'avg',
@@ -763,26 +651,19 @@ export default function AttendanceAnalytics({ data }) {
         value: `${Number(metrics.avgHoursPerDay || 0)}h`,
         lead: 'Average hours worked per attendance day in this period.',
         details: [
-          {
-            label: 'Avg hours/day',
-            value: `${Number(metrics.avgHoursPerDay || 0)}h`,
-          },
-          {
-            label: 'Total hours',
-            value: `${Number(metrics.totalHours || 0)}h`,
-          },
-          {
-            label: 'Present days',
-            value: String(Number(metrics.presentDays || 0)),
-          },
+          { label: 'Total hours', value: `${Number(metrics.totalHours || 0)}h` },
+          { label: 'Present days', value: String(Number(metrics.presentDays || 0)) },
+          { label: 'Overtime', value: `${Number(metrics.totalOt || 0)}h` },
         ],
-        note: 'Remember to clock out so totals stay accurate.',
+        note: isTeam
+          ? `${Number(metrics.activeMembers || 0)} of ${Number(metrics.teamHeadcount || 0)} members active`
+          : 'Remember to clock out so totals stay accurate.',
         icon: 'fa-hourglass-half',
         tone: 'sky',
-        detailsToggle: 'Hours breakdown',
       },
-    ];
-  }, [metrics, isTeam, initial.links?.overtime]);
+    ],
+    [metrics, isTeam]
+  );
 
   const openMetricCard = useMemo(
     () => metricCards.find((card) => card.key === openMetric) || null,
@@ -837,11 +718,8 @@ export default function AttendanceAnalytics({ data }) {
         period: Number(payload.period || nextPeriod),
         scope: payload.scope === 'team' ? 'team' : 'personal',
         scopeOptions: payload.scopeOptions || cur.scopeOptions,
-        periodOptions: payload.periodOptions || cur.periodOptions,
         metrics: payload.metrics || {},
         charts: payload.charts || cur.charts,
-        insights: payload.insights || [],
-        history: payload.history || [],
         range: payload.range || {},
         rangeBounds: payload.rangeBounds || cur.rangeBounds || {},
         personalKpi: payload.personalKpi || null,
@@ -872,9 +750,7 @@ export default function AttendanceAnalytics({ data }) {
     const nextTo = barTo && next && next > barTo ? next : barTo;
     setBarFrom(next);
     if (nextTo !== barTo) setBarTo(nextTo);
-    if (next && nextTo) {
-      loadAnalytics({ scope: state.scope, start: next, end: nextTo });
-    }
+    if (next && nextTo) loadAnalytics({ scope: state.scope, start: next, end: nextTo });
   };
 
   const onBarToChange = (value) => {
@@ -882,60 +758,14 @@ export default function AttendanceAnalytics({ data }) {
     const nextFrom = barFrom && next && next < barFrom ? next : barFrom;
     setBarTo(next);
     if (nextFrom !== barFrom) setBarFrom(nextFrom);
-    if (next && nextFrom) {
-      loadAnalytics({ scope: state.scope, start: nextFrom, end: next });
-    }
+    if (next && nextFrom) loadAnalytics({ scope: state.scope, start: nextFrom, end: next });
   };
 
-  const toYmdLocal = (dateObj) => {
-    const y = dateObj.getFullYear();
-    const m = String(dateObj.getMonth() + 1).padStart(2, '0');
-    const d = String(dateObj.getDate()).padStart(2, '0');
-    return `${y}-${m}-${d}`;
-  };
-
-  const applyPeriodPreset = (days) => {
-    const periodDays = Number(days) || 30;
-    const maxBound = chartMaxDate || toYmdLocal(new Date());
-    const end = new Date(`${maxBound}T12:00:00`);
-    if (Number.isNaN(end.getTime())) {
-      loadAnalytics({ period: periodDays, scope: 'personal' });
-      return;
-    }
-    const start = new Date(end);
-    start.setDate(start.getDate() - Math.max(0, periodDays - 1));
-    const startStr = toYmdLocal(start);
-    const endStr = toYmdLocal(end);
-    setBarFrom(startStr);
-    setBarTo(endStr);
-    loadAnalytics({ period: periodDays, scope: 'personal', start: startStr, end: endStr });
-  };
-
-  const activePeriodPreset = useMemo(() => {
-    if (isTeam) return null;
-    const start = String(barFrom || state.range?.start || '');
-    const end = String(barTo || state.range?.end || '');
-    if (!start || !end) return Number(state.period) || null;
-    const startDate = new Date(`${start}T12:00:00`);
-    const endDate = new Date(`${end}T12:00:00`);
-    if (Number.isNaN(startDate.getTime()) || Number.isNaN(endDate.getTime())) {
-      return Number(state.period) || null;
-    }
-    const days = Math.round((endDate.getTime() - startDate.getTime()) / 86400000) + 1;
-    const today = String(chartMaxDate || '');
-    if (today && end === today && [7, 30, 90].includes(days)) return days;
-    return null;
-  }, [isTeam, barFrom, barTo, state.range?.start, state.range?.end, state.period, chartMaxDate]);
-
-  const exportRangeLabel = isTeam
-    ? barRangeLabel
-    : state.range?.start && state.range?.end
-      ? `${formatDate(state.range.start)} - ${formatDate(state.range.end)}`
-      : barRangeLabel;
+  const exportRangeLabel = barRangeLabel;
   const exportScopeLabel = isTeam ? 'Team' : 'Personal';
   const exportStamp = (() => {
-    const start = String((isTeam ? barFrom : state.range?.start) || state.range?.start || '');
-    const end = String((isTeam ? barTo : state.range?.end) || state.range?.end || '');
+    const start = String(barFrom || state.range?.start || '');
+    const end = String(barTo || state.range?.end || '');
     if (start && end) return `${start}_to_${end}`;
     return new Date().toISOString().slice(0, 10);
   })();
@@ -975,6 +805,149 @@ export default function AttendanceAnalytics({ data }) {
       setExportError(err instanceof Error ? err.message : 'Export failed.');
     }
   };
+
+  const punctModal = (() => {
+    if (!openPunct) return null;
+
+    if (isTeam && teamKpi) {
+      if (openPunct === 'avg') {
+        return {
+          title: 'Avg attendance KPI',
+          value: (
+            <>
+              {Number(teamKpi.average || 0).toFixed(0)}
+              <span>/100</span>
+            </>
+          ),
+          lead: `Team average 100-pt attendance KPI for ${monthTitle}.`,
+          rows: [
+            ['Attendance', `${Number(teamKpi.weights?.attendance || 40)} pts`],
+            ['Daily todos', `${Number(teamKpi.weights?.dailyTasks || 30)} pts`],
+            ['Weekly tasks', `${Number(teamKpi.weights?.weeklyTasks || 30)} pts`],
+          ],
+        };
+      }
+      if (openPunct === 'top') {
+        return {
+          title: 'Top attendance KPI',
+          value: teamKpi.top ? (
+            <>
+              {Number(teamKpi.top.score || 0).toFixed(0)}
+              <span>/100</span>
+            </>
+          ) : (
+            '-'
+          ),
+          lead: teamKpi.top ? `${teamKpi.top.name} currently leads the team.` : 'No scored employees yet.',
+          rows: [
+            ['Employee', teamKpi.top?.name || '-'],
+            ['Grade', teamKpi.top?.grade || '-'],
+            ['Score', teamKpi.top ? `${Number(teamKpi.top.score || 0).toFixed(0)}/100` : '-'],
+          ],
+        };
+      }
+      if (openPunct === 'missed') {
+        return {
+          title: 'Missed sign-outs',
+          value: Number(teamPunct?.missedSignOuts || 0),
+          lead: 'Forgotten clock-outs in the selected period.',
+          rows: [
+            ['Missed sign-outs', Number(teamPunct?.missedSignOuts || 0)],
+            ['Penalty each', `-${Number(teamPunct?.rules?.missedOutPenalty || 40)}`],
+          ],
+          note: teamPunct?.rules?.note || 'Open sessions today are not penalized until clock-out.',
+        };
+      }
+      if (openPunct === 'late') {
+        return {
+          title: 'Late sign-ins',
+          value: Number(teamPunct?.lateIns || 0),
+          lead: 'Late arrivals counted in the selected period.',
+          rows: [
+            ['Late sign-ins', Number(teamPunct?.lateIns || 0)],
+            ['Penalty each', `-${Number(teamPunct?.rules?.lateInPenalty || 30)}`],
+          ],
+          note: teamPunct?.rules?.note || 'Late sign-in reduces the attendance portion of the KPI.',
+        };
+      }
+    }
+
+    if (!isTeam && personalKpi) {
+      if (openPunct === 'p-total') {
+        return {
+          title: 'Total KPI',
+          value: (
+            <>
+              {Number(personalKpi.kpiPoints || 0).toFixed(0)}
+              <span>/100</span>
+            </>
+          ),
+          lead: 'Your combined attendance KPI for this period.',
+          rows: [
+            ['Grade', personalKpi.grade || '-'],
+            ['Attendance', `${Number(personalKpi.kpiBreakdown?.attendance || 0).toFixed(0)}/40`],
+            ['Daily tasks', `${Number(personalKpi.kpiBreakdown?.dailyTasks || 0).toFixed(0)}/30`],
+            ['Weekly tasks', `${Number(personalKpi.kpiBreakdown?.weeklyTasks || 0).toFixed(0)}/30`],
+          ],
+        };
+      }
+      if (openPunct === 'p-att') {
+        return {
+          title: 'Attendance',
+          value: (
+            <>
+              {Number(personalKpi.kpiBreakdown?.attendance || 0).toFixed(0)}
+              <span>/40</span>
+            </>
+          ),
+          lead: 'Sign-in / sign-out attendance score.',
+          rows: [
+            ['Sign-in', `${Number(personalKpi.attendanceDetail?.signInPoints || 0).toFixed(0)}/20`],
+            ['Sign-out', `${Number(personalKpi.attendanceDetail?.signOutPoints || 0).toFixed(0)}/20`],
+            ['Late sign-ins', Number(personalKpi.attendanceDetail?.lateIns || 0)],
+            ['Missed sign-outs', Number(personalKpi.attendanceDetail?.missedOuts || 0)],
+          ],
+        };
+      }
+      if (openPunct === 'p-daily') {
+        return {
+          title: 'Daily tasks',
+          value: (
+            <>
+              {Number(personalKpi.kpiBreakdown?.dailyTasks || 0).toFixed(0)}
+              <span>/30</span>
+            </>
+          ),
+          lead: 'Daily todos toward the period target.',
+          rows: [
+            ['Completed', Number(personalKpi.kpiBreakdown?.dailyCompleted || 0)],
+            ['Target', '5 per weekday'],
+          ],
+        };
+      }
+      if (openPunct === 'p-weekly') {
+        return {
+          title: 'Weekly tasks',
+          value: (
+            <>
+              {Number(personalKpi.kpiBreakdown?.weeklyTasks || 0).toFixed(0)}
+              <span>/30</span>
+            </>
+          ),
+          lead: 'Weekly tasks completed in this period.',
+          rows: [
+            [
+              'Completed',
+              `${Number(personalKpi.kpiBreakdown?.weeklyCompleted || 0)}/${Number(personalKpi.kpiBreakdown?.weeklyTotal || 0)}`,
+            ],
+            ['Target', '7 per week'],
+          ],
+        };
+      }
+    }
+
+    return null;
+  })();
 
   return (
     <div className="att-shell att-page-analytics">
@@ -1020,23 +993,6 @@ export default function AttendanceAnalytics({ data }) {
                 </button>
               ))}
             </div>
-            {!isTeam ? (
-              <div className="att-analytics-periods" role="tablist" aria-label="Period">
-                {(state.periodOptions || []).map((opt) => (
-                  <button
-                    key={opt.value}
-                    type="button"
-                    role="tab"
-                    aria-selected={Number(activePeriodPreset) === Number(opt.value)}
-                    className={`att-analytics-period${Number(activePeriodPreset) === Number(opt.value) ? ' is-active' : ''}`}
-                    disabled={busy}
-                    onClick={() => applyPeriodPreset(opt.value)}
-                  >
-                    {opt.label}
-                  </button>
-                ))}
-              </div>
-            ) : null}
             <div className="att-analytics-export-wrap" ref={exportWrapRef}>
               <button
                 type="button"
@@ -1078,14 +1034,7 @@ export default function AttendanceAnalytics({ data }) {
                   type="button"
                   className={`att-analytics-kpi att-analytics-kpi--chip att-analytics-kpi--${card.tone}${isOpen ? ' is-active' : ''}`}
                   aria-expanded={isOpen}
-                  onClick={() => {
-                    if (card.href) {
-                      window.location.href = card.href;
-                      return;
-                    }
-                    setShowMetricDetails(false);
-                    setOpenMetric((cur) => (cur === card.key ? null : card.key));
-                  }}
+                  onClick={() => setOpenMetric((cur) => (cur === card.key ? null : card.key))}
                 >
                   <span className="att-analytics-kpi-icon" aria-hidden="true">
                     <i className={`fas ${card.icon}`} />
@@ -1099,16 +1048,14 @@ export default function AttendanceAnalytics({ data }) {
             );
           })}
         </section>
+
         {openMetricCard ? (
           <div className="att-analytics-punct-modal" role="dialog" aria-modal="true">
             <button
               type="button"
               className="att-analytics-punct-modal-backdrop"
               aria-label="Close details"
-              onClick={() => {
-                setShowMetricDetails(false);
-                setOpenMetric(null);
-              }}
+              onClick={() => setOpenMetric(null)}
             />
             <div className="att-analytics-punct-modal-card">
               <div className="att-analytics-punct-modal-head">
@@ -1117,58 +1064,32 @@ export default function AttendanceAnalytics({ data }) {
                   type="button"
                   className="att-analytics-punct-modal-close"
                   aria-label="Close"
-                  onClick={() => {
-                    setShowMetricDetails(false);
-                    setOpenMetric(null);
-                  }}
+                  onClick={() => setOpenMetric(null)}
                 >
                   <i className="fas fa-times" aria-hidden="true" />
                 </button>
               </div>
-              <div className="att-analytics-punct-modal-value">
-                {busy ? '...' : openMetricCard.value}
-              </div>
-              {openMetricCard.lead ? (
-                <p className="att-analytics-punct-modal-lead">{openMetricCard.lead}</p>
-              ) : null}
-              <button
-                type="button"
-                className="att-analytics-punct-modal-action"
-                onClick={() => setShowMetricDetails((v) => !v)}
-              >
-                <i
-                  className={`fas ${showMetricDetails ? 'fa-chevron-up' : 'fa-chart-pie'}`}
-                  aria-hidden="true"
-                />
-                {showMetricDetails
-                  ? `Hide ${(openMetricCard.detailsToggle || 'point distribution').toLowerCase()}`
-                  : openMetricCard.detailsToggle || 'Point distribution'}
-              </button>
-              {showMetricDetails ? (
-                <>
-                  <ul className="att-analytics-punct-modal-list">
-                    {(openMetricCard.details || []).map((row) => (
-                      <li key={`${openMetricCard.key}-${row.label}`}>
-                        <span>{row.label}</span>
-                        <strong>{busy ? '...' : row.value}</strong>
-                      </li>
-                    ))}
-                  </ul>
-                  {openMetricCard.note ? (
-                    <p className="att-analytics-punct-modal-note">{openMetricCard.note}</p>
-                  ) : null}
-                </>
-              ) : null}
+              <div className="att-analytics-punct-modal-value">{busy ? '...' : openMetricCard.value}</div>
+              {openMetricCard.lead ? <p className="att-analytics-punct-modal-lead">{openMetricCard.lead}</p> : null}
+              <ul className="att-analytics-punct-modal-list">
+                {(openMetricCard.details || []).map((row) => (
+                  <li key={`${openMetricCard.key}-${row.label}`}>
+                    <span>{row.label}</span>
+                    <strong>{busy ? '...' : row.value}</strong>
+                  </li>
+                ))}
+              </ul>
+              {openMetricCard.note ? <p className="att-analytics-punct-modal-note">{openMetricCard.note}</p> : null}
             </div>
           </div>
         ) : null}
 
-        <section className={`att-analytics-charts${isTeam ? ' att-analytics-charts--single' : ''}`}>
+        <section className="att-analytics-charts att-analytics-charts--single">
           {isTeam ? (
             <>
               <div className="att-analytics-chart-card att-analytics-chart-card--kpi">
                 <div className="att-analytics-chart-title-row">
-                  <h2 className="att-analytics-chart-title">Attendance KPI Points</h2>
+                  <h2 className="att-analytics-chart-title">Attendance KPI</h2>
                   <div className="att-analytics-about-wrap" ref={kpiAboutRef}>
                     <button
                       type="button"
@@ -1198,245 +1119,74 @@ export default function AttendanceAnalytics({ data }) {
                   </div>
                 </div>
                 {teamKpi ? (
-                  <>
-                    <div className="att-analytics-punct-strip" title={teamKpi.note || ''}>
-                      <button
-                        type="button"
-                        className={`att-analytics-punct-item${openPunct === 'avg' ? ' is-open' : ''}`}
-                        aria-expanded={openPunct === 'avg'}
-                        onClick={() => setOpenPunct((cur) => (cur === 'avg' ? null : 'avg'))}
-                      >
-                        <span className="att-analytics-punct-icon att-analytics-punct-icon--avg" aria-hidden="true">
-                          <i className="fas fa-chart-pie" />
-                        </span>
-                        <div className="att-analytics-punct-body">
-                          <span className="att-analytics-punct-label">Avg attendance KPI</span>
-                          <strong>{Number(teamKpi.average || 0).toFixed(0)}/100</strong>
-                        </div>
-                      </button>
-                      <button
-                        type="button"
-                        className={`att-analytics-punct-item${openPunct === 'top' ? ' is-open' : ''}`}
-                        aria-expanded={openPunct === 'top'}
-                        onClick={() => setOpenPunct((cur) => (cur === 'top' ? null : 'top'))}
-                      >
-                        <span className="att-analytics-punct-icon att-analytics-punct-icon--top" aria-hidden="true">
-                          <i className="fas fa-trophy" />
-                        </span>
-                        <div className="att-analytics-punct-body">
-                          <span className="att-analytics-punct-label">Top attendance KPI</span>
-                          <strong>
-                            {teamKpi.top ? `${Number(teamKpi.top.score || 0).toFixed(0)}/100` : '-'}
-                          </strong>
-                        </div>
-                      </button>
-                      <button
-                        type="button"
-                        className={`att-analytics-punct-item${openPunct === 'missed' ? ' is-open' : ''}`}
-                        aria-expanded={openPunct === 'missed'}
-                        onClick={() => setOpenPunct((cur) => (cur === 'missed' ? null : 'missed'))}
-                      >
-                        <span className="att-analytics-punct-icon att-analytics-punct-icon--missed" aria-hidden="true">
-                          <i className="fas fa-sign-out-alt" />
-                        </span>
-                        <div className="att-analytics-punct-body">
-                          <span className="att-analytics-punct-label">Missed sign-outs</span>
-                          <strong>{Number(teamPunct?.missedSignOuts || 0)}</strong>
-                        </div>
-                      </button>
-                      <button
-                        type="button"
-                        className={`att-analytics-punct-item${openPunct === 'late' ? ' is-open' : ''}`}
-                        aria-expanded={openPunct === 'late'}
-                        onClick={() => setOpenPunct((cur) => (cur === 'late' ? null : 'late'))}
-                      >
-                        <span className="att-analytics-punct-icon att-analytics-punct-icon--late" aria-hidden="true">
-                          <i className="fas fa-clock" />
-                        </span>
-                        <div className="att-analytics-punct-body">
-                          <span className="att-analytics-punct-label">Late sign-ins</span>
-                          <strong>{Number(teamPunct?.lateIns || 0)}</strong>
-                        </div>
-                      </button>
-                    </div>
-                    {openPunct ? (
-                      <div className="att-analytics-punct-modal" role="dialog" aria-modal="true">
-                        <button
-                          type="button"
-                          className="att-analytics-punct-modal-backdrop"
-                          aria-label="Close details"
-                          onClick={() => setOpenPunct(null)}
-                        />
-                        <div className="att-analytics-punct-modal-card">
-                          <div className="att-analytics-punct-modal-head">
-                            <h3 className="att-analytics-punct-modal-title">
-                              {openPunct === 'avg'
-                                ? 'Avg attendance KPI'
-                                : openPunct === 'top'
-                                  ? 'Top attendance KPI'
-                                  : openPunct === 'missed'
-                                    ? 'Missed sign-outs'
-                                    : 'Late sign-ins'}
-                            </h3>
-                            <button
-                              type="button"
-                              className="att-analytics-punct-modal-close"
-                              aria-label="Close"
-                              onClick={() => setOpenPunct(null)}
-                            >
-                              <i className="fas fa-times" aria-hidden="true" />
-                            </button>
-                          </div>
-                          {openPunct === 'avg' ? (
-                            <>
-                              <div className="att-analytics-punct-modal-value">
-                                {Number(teamKpi.average || 0).toFixed(0)}
-                                <span>/100</span>
-                              </div>
-                              <p className="att-analytics-punct-modal-lead">
-                                Team average 100-pt attendance KPI for {monthTitle}.
-                              </p>
-                              <ul className="att-analytics-punct-modal-list">
-                                <li>
-                                  <span>Attendance</span>
-                                  <strong>{Number(teamKpi.weights?.attendance || 40)} pts</strong>
-                                </li>
-                                <li>
-                                  <span>Daily todos (target {Number(teamKpi.targets?.dailyTodos || 5)})</span>
-                                  <strong>{Number(teamKpi.weights?.dailyTasks || 30)} pts</strong>
-                                </li>
-                                <li>
-                                  <span>Weekly tasks (target {Number(teamKpi.targets?.weeklyTasks || 7)})</span>
-                                  <strong>{Number(teamKpi.weights?.weeklyTasks || 30)} pts</strong>
-                                </li>
-                              </ul>
-                            </>
-                          ) : null}
-                          {openPunct === 'top' ? (
-                            <>
-                              <div className="att-analytics-punct-modal-value">
-                                {teamKpi.top ? Number(teamKpi.top.score || 0).toFixed(0) : '-'}
-                                {teamKpi.top ? <span>/100</span> : null}
-                              </div>
-                              <p className="att-analytics-punct-modal-lead">
-                                {teamKpi.top
-                                  ? `${teamKpi.top.name} currently leads the team.`
-                                  : 'No scored employees yet.'}
-                              </p>
-                              <ul className="att-analytics-punct-modal-list">
-                                <li>
-                                  <span>Employee</span>
-                                  <strong>{teamKpi.top?.name || '-'}</strong>
-                                </li>
-                                <li>
-                                  <span>Grade</span>
-                                  <strong>{teamKpi.top?.grade || '-'}</strong>
-                                </li>
-                                <li>
-                                  <span>Score</span>
-                                  <strong>
-                                    {teamKpi.top ? `${Number(teamKpi.top.score || 0).toFixed(0)}/100` : '-'}
-                                  </strong>
-                                </li>
-                              </ul>
-                            </>
-                          ) : null}
-                          {openPunct === 'missed' ? (
-                            <>
-                              <div className="att-analytics-punct-modal-value">
-                                {Number(teamPunct?.missedSignOuts || 0)}
-                              </div>
-                              <p className="att-analytics-punct-modal-lead">
-                                Forgotten clock-outs in the selected period.
-                              </p>
-                              <ul className="att-analytics-punct-modal-list">
-                                <li>
-                                  <span>Missed sign-outs</span>
-                                  <strong>{Number(teamPunct?.missedSignOuts || 0)}</strong>
-                                </li>
-                                <li>
-                                  <span>Penalty each</span>
-                                  <strong>-{Number(teamPunct?.rules?.missedOutPenalty || 40)}</strong>
-                                </li>
-                                <li>
-                                  <span>Late sign-ins (related)</span>
-                                  <strong>{Number(teamPunct?.lateIns || 0)}</strong>
-                                </li>
-                              </ul>
-                              <p className="att-analytics-punct-modal-note">
-                                {teamPunct?.rules?.note ||
-                                  'Open sessions today are not penalized until clock-out.'}
-                              </p>
-                            </>
-                          ) : null}
-                          {openPunct === 'late' ? (
-                            <>
-                              <div className="att-analytics-punct-modal-value">
-                                {Number(teamPunct?.lateIns || 0)}
-                              </div>
-                              <p className="att-analytics-punct-modal-lead">
-                                Late arrivals counted in the selected period.
-                              </p>
-                              <ul className="att-analytics-punct-modal-list">
-                                <li>
-                                  <span>Late sign-ins</span>
-                                  <strong>{Number(teamPunct?.lateIns || 0)}</strong>
-                                </li>
-                                <li>
-                                  <span>Penalty each</span>
-                                  <strong>-{Number(teamPunct?.rules?.lateInPenalty || 30)}</strong>
-                                </li>
-                                <li>
-                                  <span>Avg sign-in score</span>
-                                  <strong>
-                                    {teamPunct?.averageSignIn != null
-                                      ? `${Number(teamPunct.averageSignIn).toFixed(0)}%`
-                                      : '-'}
-                                  </strong>
-                                </li>
-                              </ul>
-                              <p className="att-analytics-punct-modal-note">
-                                {teamPunct?.rules?.note ||
-                                  'Late sign-in reduces the attendance portion of the KPI.'}
-                              </p>
-                            </>
-                          ) : null}
-                        </div>
+                  <div className="att-analytics-punct-strip" title={teamKpi.note || ''}>
+                    <button
+                      type="button"
+                      className={`att-analytics-punct-item${openPunct === 'avg' ? ' is-open' : ''}`}
+                      aria-expanded={openPunct === 'avg'}
+                      onClick={() => setOpenPunct((cur) => (cur === 'avg' ? null : 'avg'))}
+                    >
+                      <span className="att-analytics-punct-icon att-analytics-punct-icon--avg" aria-hidden="true">
+                        <i className="fas fa-chart-pie" />
+                      </span>
+                      <div className="att-analytics-punct-body">
+                        <span className="att-analytics-punct-label">Avg KPI</span>
+                        <strong>{Number(teamKpi.average || 0).toFixed(0)}/100</strong>
                       </div>
-                    ) : null}
-                  </>
+                    </button>
+                    <button
+                      type="button"
+                      className={`att-analytics-punct-item${openPunct === 'top' ? ' is-open' : ''}`}
+                      aria-expanded={openPunct === 'top'}
+                      onClick={() => setOpenPunct((cur) => (cur === 'top' ? null : 'top'))}
+                    >
+                      <span className="att-analytics-punct-icon att-analytics-punct-icon--top" aria-hidden="true">
+                        <i className="fas fa-trophy" />
+                      </span>
+                      <div className="att-analytics-punct-body">
+                        <span className="att-analytics-punct-label">Top KPI</span>
+                        <strong>{teamKpi.top ? `${Number(teamKpi.top.score || 0).toFixed(0)}/100` : '-'}</strong>
+                      </div>
+                    </button>
+                    <button
+                      type="button"
+                      className={`att-analytics-punct-item${openPunct === 'missed' ? ' is-open' : ''}`}
+                      aria-expanded={openPunct === 'missed'}
+                      onClick={() => setOpenPunct((cur) => (cur === 'missed' ? null : 'missed'))}
+                    >
+                      <span className="att-analytics-punct-icon att-analytics-punct-icon--missed" aria-hidden="true">
+                        <i className="fas fa-sign-out-alt" />
+                      </span>
+                      <div className="att-analytics-punct-body">
+                        <span className="att-analytics-punct-label">Missed outs</span>
+                        <strong>{Number(teamPunct?.missedSignOuts || 0)}</strong>
+                      </div>
+                    </button>
+                    <button
+                      type="button"
+                      className={`att-analytics-punct-item${openPunct === 'late' ? ' is-open' : ''}`}
+                      aria-expanded={openPunct === 'late'}
+                      onClick={() => setOpenPunct((cur) => (cur === 'late' ? null : 'late'))}
+                    >
+                      <span className="att-analytics-punct-icon att-analytics-punct-icon--late" aria-hidden="true">
+                        <i className="fas fa-clock" />
+                      </span>
+                      <div className="att-analytics-punct-body">
+                        <span className="att-analytics-punct-label">Late ins</span>
+                        <strong>{Number(teamPunct?.lateIns || 0)}</strong>
+                      </div>
+                    </button>
+                  </div>
                 ) : null}
               </div>
+
               <div className="att-analytics-chart-card">
                 <div className="att-analytics-chart-head">
                   <div>
-                    <h2 className="att-analytics-chart-title">
-                      {barMetric === 'points' ? 'Team KPI chart' : 'Team hours chart'}
-                    </h2>
-                    <p className="att-analytics-chart-sub">
-                      {barMetric === 'points'
-                        ? `100-pt KPI scores for ${barRangeLabel}`
-                        : `Hours worked ${barRangeLabel}`}
-                    </p>
+                    <h2 className="att-analytics-chart-title">Team KPI chart</h2>
+                    <p className="att-analytics-chart-sub">100-pt KPI scores for {barRangeLabel}</p>
                   </div>
                   <div className="att-analytics-chart-controls">
-                    <div className="att-analytics-periods att-analytics-periods--blue" role="tablist" aria-label="Chart metric">
-                      {[
-                        { value: 'hours', label: 'Hours' },
-                        { value: 'points', label: 'Points' },
-                      ].map((opt) => (
-                        <button
-                          key={opt.value}
-                          type="button"
-                          role="tab"
-                          aria-selected={barMetric === opt.value}
-                          className={`att-analytics-period${barMetric === opt.value ? ' is-active' : ''}`}
-                          onClick={() => setBarMetric(opt.value)}
-                        >
-                          {opt.label}
-                        </button>
-                      ))}
-                    </div>
                     <label className="att-analytics-emp-filter">
                       <i className="fas fa-users" aria-hidden="true" />
                       <select
@@ -1454,11 +1204,7 @@ export default function AttendanceAnalytics({ data }) {
                     </label>
                   </div>
                 </div>
-                <EmployeeHoursBarChart
-                  employees={employeeTotals}
-                  periodLabel={barRangeLabel}
-                  metric={barMetric}
-                />
+                <EmployeeHoursBarChart employees={employeeTotals} periodLabel={barRangeLabel} metric="points" />
               </div>
             </>
           ) : (
@@ -1466,7 +1212,7 @@ export default function AttendanceAnalytics({ data }) {
               {personalKpi ? (
                 <div className="att-analytics-chart-card att-analytics-chart-card--kpi att-analytics-chart-card--personal-kpi">
                   <div className="att-analytics-chart-title-row">
-                    <h2 className="att-analytics-chart-title">My attendance KPI points</h2>
+                    <h2 className="att-analytics-chart-title">My KPI</h2>
                     <div className="att-analytics-about-wrap" ref={kpiAboutRef}>
                       <button
                         type="button"
@@ -1514,12 +1260,7 @@ export default function AttendanceAnalytics({ data }) {
                       type="button"
                       className={`att-analytics-punct-item${openPunct === 'p-att' ? ' is-open' : ''}`}
                       aria-expanded={openPunct === 'p-att'}
-                      onClick={() => {
-                        setShowAttDistribution(false);
-                        setShowDailyTaskList(false);
-                        setShowWeeklyTaskList(false);
-                        setOpenPunct((cur) => (cur === 'p-att' ? null : 'p-att'));
-                      }}
+                      onClick={() => setOpenPunct((cur) => (cur === 'p-att' ? null : 'p-att'))}
                     >
                       <span className="att-analytics-punct-icon att-analytics-punct-icon--top" aria-hidden="true">
                         <i className="fas fa-user-check" />
@@ -1533,12 +1274,7 @@ export default function AttendanceAnalytics({ data }) {
                       type="button"
                       className={`att-analytics-punct-item${openPunct === 'p-daily' ? ' is-open' : ''}`}
                       aria-expanded={openPunct === 'p-daily'}
-                      onClick={() => {
-                        setShowAttDistribution(false);
-                        setShowDailyTaskList(false);
-                        setShowWeeklyTaskList(false);
-                        setOpenPunct((cur) => (cur === 'p-daily' ? null : 'p-daily'));
-                      }}
+                      onClick={() => setOpenPunct((cur) => (cur === 'p-daily' ? null : 'p-daily'))}
                     >
                       <span className="att-analytics-punct-icon att-analytics-punct-icon--late" aria-hidden="true">
                         <i className="fas fa-tasks" />
@@ -1552,12 +1288,7 @@ export default function AttendanceAnalytics({ data }) {
                       type="button"
                       className={`att-analytics-punct-item${openPunct === 'p-weekly' ? ' is-open' : ''}`}
                       aria-expanded={openPunct === 'p-weekly'}
-                      onClick={() => {
-                        setShowAttDistribution(false);
-                        setShowDailyTaskList(false);
-                        setShowWeeklyTaskList(false);
-                        setOpenPunct((cur) => (cur === 'p-weekly' ? null : 'p-weekly'));
-                      }}
+                      onClick={() => setOpenPunct((cur) => (cur === 'p-weekly' ? null : 'p-weekly'))}
                     >
                       <span className="att-analytics-punct-icon att-analytics-punct-icon--missed" aria-hidden="true">
                         <i className="fas fa-calendar-week" />
@@ -1568,312 +1299,50 @@ export default function AttendanceAnalytics({ data }) {
                       </div>
                     </button>
                   </div>
-                  {openPunct && String(openPunct).startsWith('p-') ? (
-                    <div className="att-analytics-punct-modal" role="dialog" aria-modal="true">
-                      <button
-                        type="button"
-                        className="att-analytics-punct-modal-backdrop"
-                        aria-label="Close details"
-                        onClick={() => {
-                          setShowAttDistribution(false);
-                          setShowDailyTaskList(false);
-                          setShowWeeklyTaskList(false);
-                          setOpenPunct(null);
-                        }}
-                      />
-                      <div className="att-analytics-punct-modal-card">
-                        <div className="att-analytics-punct-modal-head">
-                          <h3 className="att-analytics-punct-modal-title">
-                            {openPunct === 'p-total'
-                              ? 'Total KPI'
-                              : openPunct === 'p-att'
-                                ? 'Attendance'
-                                : openPunct === 'p-daily'
-                                  ? 'Daily tasks'
-                                  : 'Weekly tasks'}
-                          </h3>
-                          <button
-                            type="button"
-                            className="att-analytics-punct-modal-close"
-                            aria-label="Close"
-                            onClick={() => {
-                              setShowAttDistribution(false);
-                              setShowDailyTaskList(false);
-                              setShowWeeklyTaskList(false);
-                              setOpenPunct(null);
-                            }}
-                          >
-                            <i className="fas fa-times" aria-hidden="true" />
-                          </button>
-                        </div>
-                        {openPunct === 'p-total' ? (
-                          <>
-                            <div className="att-analytics-punct-modal-value">
-                              {Number(personalKpi.kpiPoints || 0).toFixed(0)}
-                              <span>/100</span>
-                            </div>
-                            <p className="att-analytics-punct-modal-lead">
-                              Your combined attendance KPI for this period.
-                            </p>
-                            <ul className="att-analytics-punct-modal-list">
-                              <li>
-                                <span>Grade</span>
-                                <strong>{personalKpi.grade || '-'}</strong>
-                              </li>
-                              <li>
-                                <span>Attendance</span>
-                                <strong>
-                                  {Number(personalKpi.kpiBreakdown?.attendance || 0).toFixed(0)}/40
-                                </strong>
-                              </li>
-                              <li>
-                                <span>Daily tasks</span>
-                                <strong>
-                                  {Number(personalKpi.kpiBreakdown?.dailyTasks || 0).toFixed(0)}/30
-                                </strong>
-                              </li>
-                              <li>
-                                <span>Weekly tasks</span>
-                                <strong>
-                                  {Number(personalKpi.kpiBreakdown?.weeklyTasks || 0).toFixed(0)}/30
-                                </strong>
-                              </li>
-                            </ul>
-                          </>
-                        ) : null}
-                        {openPunct === 'p-att' ? (
-                          <>
-                            <div className="att-analytics-punct-modal-value">
-                              {Number(personalKpi.kpiBreakdown?.attendance || 0).toFixed(0)}
-                              <span>/40</span>
-                            </div>
-                            <p className="att-analytics-punct-modal-lead">
-                              Sign-in / sign-out attendance score.
-                            </p>
-                            <ul className="att-analytics-punct-modal-list">
-                              <li>
-                                <span>Attendance points</span>
-                                <strong>
-                                  {Number(personalKpi.kpiBreakdown?.attendance || 0).toFixed(0)}/40
-                                </strong>
-                              </li>
-                              <li>
-                                <span>Weight</span>
-                                <strong>40 of 100</strong>
-                              </li>
-                            </ul>
-                            <button
-                              type="button"
-                              className="att-analytics-punct-modal-action"
-                              onClick={() => setShowAttDistribution((v) => !v)}
-                            >
-                              <i
-                                className={`fas ${showAttDistribution ? 'fa-chevron-up' : 'fa-chart-pie'}`}
-                                aria-hidden="true"
-                              />
-                              {showAttDistribution ? 'Hide point distribution' : 'Point distribution'}
-                            </button>
-                            {showAttDistribution ? (
-                              <>
-                                <ul className="att-analytics-punct-modal-list">
-                                  <li>
-                                    <span>Sign-in</span>
-                                    <strong>
-                                      {Number(personalKpi.attendanceDetail?.signInPoints || 0).toFixed(0)}/20
-                                    </strong>
-                                  </li>
-                                  <li>
-                                    <span>Sign-out</span>
-                                    <strong>
-                                      {Number(personalKpi.attendanceDetail?.signOutPoints || 0).toFixed(0)}/20
-                                    </strong>
-                                  </li>
-                                  <li>
-                                    <span>Punctuality</span>
-                                    <strong>
-                                      {Number(personalKpi.attendanceDetail?.punctualityScore || 0).toFixed(0)}%
-                                    </strong>
-                                  </li>
-                                  <li>
-                                    <span>Late sign-ins</span>
-                                    <strong>{Number(personalKpi.attendanceDetail?.lateIns || 0)}</strong>
-                                  </li>
-                                  <li>
-                                    <span>Missed sign-outs</span>
-                                    <strong>{Number(personalKpi.attendanceDetail?.missedOuts || 0)}</strong>
-                                  </li>
-                                </ul>
-                                <p className="att-analytics-punct-modal-note">
-                                  {personalKpi.attendanceDetail?.rules?.note ||
-                                    'Attendance 40 = sign-in (20) + sign-out (20) from period averages.'}
-                                </p>
-                              </>
-                            ) : null}
-                          </>
-                        ) : null}
-                        {openPunct === 'p-daily' ? (
-                          <>
-                            <div className="att-analytics-punct-modal-value">
-                              {Number(personalKpi.kpiBreakdown?.dailyTasks || 0).toFixed(0)}
-                              <span>/30</span>
-                            </div>
-                            <p className="att-analytics-punct-modal-lead">
-                              Daily todos toward the period target.
-                            </p>
-                            <ul className="att-analytics-punct-modal-list">
-                              <li>
-                                <span>Completed</span>
-                                <strong>
-                                  {Number(personalKpi.kpiBreakdown?.dailyCompleted || 0)}
-                                </strong>
-                              </li>
-                              <li>
-                                <span>Points</span>
-                                <strong>
-                                  {Number(personalKpi.kpiBreakdown?.dailyTasks || 0).toFixed(0)}/30
-                                </strong>
-                              </li>
-                              <li>
-                                <span>Target</span>
-                                <strong>5 per weekday</strong>
-                              </li>
-                            </ul>
-                            <button
-                              type="button"
-                              className="att-analytics-punct-modal-action"
-                              onClick={() => setShowDailyTaskList((v) => !v)}
-                            >
-                              <i
-                                className={`fas ${showDailyTaskList ? 'fa-chevron-up' : 'fa-list-ul'}`}
-                                aria-hidden="true"
-                              />
-                              {showDailyTaskList ? 'Hide daily tasks' : 'View daily tasks'}
-                            </button>
-                            {showDailyTaskList ? (
-                              <div className="att-analytics-task-list">
-                                {(personalKpi.dailyTasksList || []).length === 0 ? (
-                                  <p className="att-analytics-task-empty">No daily tasks found for this period.</p>
-                                ) : (
-                                  <ul>
-                                    {(personalKpi.dailyTasksList || []).map((task) => (
-                                      <li
-                                        key={`${task.source || 'task'}-${task.id || task.title}`}
-                                        className={task.completed ? 'is-done' : ''}
-                                      >
-                                        <span
-                                          className={`att-analytics-task-check${task.completed ? ' is-done' : ''}`}
-                                          aria-hidden="true"
-                                        >
-                                          <i className={`fas ${task.completed ? 'fa-check' : 'fa-circle'}`} />
-                                        </span>
-                                        <span className="att-analytics-task-title">{task.title}</span>
-                                      </li>
-                                    ))}
-                                  </ul>
-                                )}
-                              </div>
-                            ) : null}
-                          </>
-                        ) : null}
-                        {openPunct === 'p-weekly' ? (
-                          <>
-                            <div className="att-analytics-punct-modal-value">
-                              {Number(personalKpi.kpiBreakdown?.weeklyTasks || 0).toFixed(0)}
-                              <span>/30</span>
-                            </div>
-                            <p className="att-analytics-punct-modal-lead">
-                              Weekly tasks completed in this period.
-                            </p>
-                            <ul className="att-analytics-punct-modal-list">
-                              <li>
-                                <span>Completed</span>
-                                <strong>
-                                  {Number(personalKpi.kpiBreakdown?.weeklyCompleted || 0)}/
-                                  {Number(personalKpi.kpiBreakdown?.weeklyTotal || 0)}
-                                </strong>
-                              </li>
-                              <li>
-                                <span>Points</span>
-                                <strong>
-                                  {Number(personalKpi.kpiBreakdown?.weeklyTasks || 0).toFixed(0)}/30
-                                </strong>
-                              </li>
-                              <li>
-                                <span>Target</span>
-                                <strong>7 per week</strong>
-                              </li>
-                            </ul>
-                            <button
-                              type="button"
-                              className="att-analytics-punct-modal-action"
-                              onClick={() => setShowWeeklyTaskList((v) => !v)}
-                            >
-                              <i
-                                className={`fas ${showWeeklyTaskList ? 'fa-chevron-up' : 'fa-list-ul'}`}
-                                aria-hidden="true"
-                              />
-                              {showWeeklyTaskList ? 'Hide weekly tasks' : 'View weekly tasks'}
-                            </button>
-                            {showWeeklyTaskList ? (
-                              <div className="att-analytics-task-list">
-                                {(personalKpi.weeklyTasksList || []).length === 0 ? (
-                                  <p className="att-analytics-task-empty">No weekly tasks found for this period.</p>
-                                ) : (
-                                  <ul>
-                                    {(personalKpi.weeklyTasksList || []).map((task) => (
-                                      <li
-                                        key={`${task.source || 'task'}-${task.id || task.title}`}
-                                        className={task.completed ? 'is-done' : ''}
-                                      >
-                                        <span
-                                          className={`att-analytics-task-check${task.completed ? ' is-done' : ''}`}
-                                          aria-hidden="true"
-                                        >
-                                          <i className={`fas ${task.completed ? 'fa-check' : 'fa-circle'}`} />
-                                        </span>
-                                        <span className="att-analytics-task-title">{task.title}</span>
-                                      </li>
-                                    ))}
-                                  </ul>
-                                )}
-                              </div>
-                            ) : null}
-                          </>
-                        ) : null}
-                      </div>
-                    </div>
-                  ) : null}
                 </div>
               ) : null}
+
               <div className="att-analytics-chart-card">
                 <h2 className="att-analytics-chart-title">Daily hours worked</h2>
                 <BarChart labels={daily.labels || []} values={daily.values || []} color="#0284c7" />
-              </div>
-              <div className="att-analytics-chart-card">
-                <h2 className="att-analytics-chart-title">Weekly distribution</h2>
-                <BarChart labels={weekly.labels || []} values={weekly.values || []} color="#ea580c" />
               </div>
             </>
           )}
         </section>
 
-        {(state.insights || []).length > 0 ? (
-          <section className="att-analytics-insights">
-            <h2 className="att-analytics-chart-title">Insights</h2>
-            <div className="att-analytics-insight-list">
-              {state.insights.map((item, idx) => (
-                <div className={`att-analytics-insight att-analytics-insight--${item.tone || 'info'}`} key={`${item.title}-${idx}`}>
-                  <div className="att-analytics-insight-icon" aria-hidden="true">
-                    <i className={`fas ${item.icon || 'fa-lightbulb'}`} />
-                  </div>
-                  <div>
-                    <div className="att-analytics-insight-title">{item.title}</div>
-                    <div className="att-analytics-insight-body">{item.body}</div>
-                  </div>
-                </div>
-              ))}
+        {punctModal ? (
+          <div className="att-analytics-punct-modal" role="dialog" aria-modal="true">
+            <button
+              type="button"
+              className="att-analytics-punct-modal-backdrop"
+              aria-label="Close details"
+              onClick={() => setOpenPunct(null)}
+            />
+            <div className="att-analytics-punct-modal-card">
+              <div className="att-analytics-punct-modal-head">
+                <h3 className="att-analytics-punct-modal-title">{punctModal.title}</h3>
+                <button
+                  type="button"
+                  className="att-analytics-punct-modal-close"
+                  aria-label="Close"
+                  onClick={() => setOpenPunct(null)}
+                >
+                  <i className="fas fa-times" aria-hidden="true" />
+                </button>
+              </div>
+              <div className="att-analytics-punct-modal-value">{punctModal.value}</div>
+              {punctModal.lead ? <p className="att-analytics-punct-modal-lead">{punctModal.lead}</p> : null}
+              <ul className="att-analytics-punct-modal-list">
+                {(punctModal.rows || []).map(([label, value]) => (
+                  <li key={label}>
+                    <span>{label}</span>
+                    <strong>{value}</strong>
+                  </li>
+                ))}
+              </ul>
+              {punctModal.note ? <p className="att-analytics-punct-modal-note">{punctModal.note}</p> : null}
             </div>
-          </section>
+          </div>
         ) : null}
       </div>
     </div>

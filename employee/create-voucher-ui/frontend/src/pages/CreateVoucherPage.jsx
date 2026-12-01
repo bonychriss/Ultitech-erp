@@ -160,6 +160,8 @@ export default function CreateVoucherPage() {
   const [isRestricted, setIsRestricted] = useState(() => !!draftOr('isRestricted', !!init.is_restricted))
   const [items, setItems] = useState(initialItems)
   const [description, setDescription] = useState(() => String(draftOr('description', init.description || '') || ''))
+  const [customerInvoiceNo, setCustomerInvoiceNo] = useState(() => String(draftOr('customerInvoiceNo', init.customer_invoice_no || '') || ''))
+  const [invoiceUsedMsg, setInvoiceUsedMsg] = useState('')
   const [applicant, setApplicant] = useState(() => String(draftOr('applicant', init.applicant || '') || ''))
   const [departmentManager, setDepartmentManager] = useState(() => String(draftOr('departmentManager', init.department_manager || '') || ''))
   const [checkedBy, setCheckedBy] = useState(() => String(draftOr('checkedBy', init.checked_by || '') || ''))
@@ -286,6 +288,7 @@ export default function CreateVoucherPage() {
         })),
         linked_sales_order_ids: Array.from(selectedSO),
         linked_stock_po_ids: Array.from(selectedPO),
+        customerInvoiceNo,
       })
     }, 200)
     return () => window.clearTimeout(t)
@@ -303,6 +306,7 @@ export default function CreateVoucherPage() {
     items,
     selectedSO,
     selectedPO,
+    customerInvoiceNo,
   ])
 
   // Auto-save an editable DRAFT if the user leaves the page with meaningful,
@@ -486,6 +490,14 @@ export default function CreateVoucherPage() {
         newKeys.forEach((k) => { next[k] = 'loading' })
         return next
       })
+      const named = picked.find((f) => /\d/.test(String(f.name || '')))
+      if (named && !String(customerInvoiceNo || '').trim()) {
+        const base = String(named.name || '').replace(/\.[^.]+$/, '')
+        setCustomerInvoiceNo(base)
+        checkCustomerInvoice(base)
+      } else if (named) {
+        checkCustomerInvoice(named.name)
+      }
     }
     setFiles(merged)
     // Reset then re-apply: clearing alone would wipe the FileList before submit.
@@ -541,6 +553,28 @@ export default function CreateVoucherPage() {
     return `${CFG.proxyPdfUrl}?file=${encodeURIComponent(rel)}`
   }
 
+  async function checkCustomerInvoice(raw) {
+    const q = String(raw || '').trim()
+    if (!q || !CFG.checkInvoiceUrl) {
+      setInvoiceUsedMsg('')
+      return ''
+    }
+    try {
+      const url = `${CFG.checkInvoiceUrl}${CFG.checkInvoiceUrl.includes('?') ? '&' : '?'}q=${encodeURIComponent(q)}&exclude=${encodeURIComponent(String(CFG.voucherId || 0))}`
+      const res = await fetch(url, { credentials: 'same-origin', headers: { Accept: 'application/json' } })
+      const data = await res.json()
+      if (data && data.used) {
+        const msg = String(data.message || 'This customer invoice is already used.')
+        setInvoiceUsedMsg(msg)
+        return msg
+      }
+      setInvoiceUsedMsg('')
+      return ''
+    } catch {
+      return ''
+    }
+  }
+
   function validate() {
     if (IS_LIMITED) {
       if (!description.trim()) return 'Please enter a description.'
@@ -564,15 +598,17 @@ export default function CreateVoucherPage() {
       return 'Please select at least one Purchase Order for Stock Purchase vouchers.'
     if (isGeneralPurpose && !hasSupportingFiles)
       return 'Please upload at least one supporting file for General Payment vouchers.'
+    if (invoiceUsedMsg) return invoiceUsedMsg
     return ''
   }
 
-  function handleSubmit(e) {
+  async function handleSubmit(e) {
     e.preventDefault()
-    const err = validate()
+    const usedMsg = await checkCustomerInvoice(customerInvoiceNo)
+    const err = usedMsg || validate()
     if (err) {
       setShowErrors(true)
-      setFormError(IS_LIMITED ? err : 'Please complete the highlighted required fields.')
+      setFormError(usedMsg || (IS_LIMITED ? err : 'Please complete the highlighted required fields.'))
       setTimeout(() => {
         const el = formRef.current?.querySelector('.is-invalid, .cv-err')
         if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' })
@@ -834,8 +870,7 @@ export default function CreateVoucherPage() {
                   <div className="cv-split-col" aria-hidden="true" />
                 )}
               </div>
-              {salesOrders.length > 0 && (
-                <div className="cv-row cv-row--top">
+              <div className="cv-row cv-row--top">
                   <label className="cv-label">Link Sales Orders</label>
                   <div className="cv-field">
                     <div className={`cv-so${soOpen ? ' is-open' : ''}`}>
@@ -925,7 +960,6 @@ export default function CreateVoucherPage() {
                     </div>
                   </div>
                 </div>
-              )}
             </div>
           </section>
 
@@ -1278,6 +1312,27 @@ export default function CreateVoucherPage() {
                   </div>
                 </div>
               )}
+              <div className="cv-row">
+                <label className="cv-label">Customer Invoice</label>
+                <div className={`cv-field${invoiceUsedMsg ? ' is-invalid' : ''}`}>
+                  <input
+                    type="text"
+                    name="customer_invoice_no"
+                    className={`cv-input${invoiceUsedMsg ? ' is-invalid' : customerInvoiceNo.trim() ? ' is-valid' : ''}`}
+                    value={customerInvoiceNo}
+                    onChange={(e) => {
+                      setCustomerInvoiceNo(e.target.value)
+                      if (invoiceUsedMsg) setInvoiceUsedMsg('')
+                    }}
+                    onBlur={() => { checkCustomerInvoice(customerInvoiceNo) }}
+                    placeholder="Type the invoice number from the document"
+                    autoComplete="off"
+                    disabled={fieldsLocked}
+                  />
+                  <p className="cv-attach-hint">Insert the customer invoice number so the same invoice cannot be paid twice.</p>
+                  {invoiceUsedMsg ? <p className="cv-err">{invoiceUsedMsg}</p> : null}
+                </div>
+              </div>
               <div className="cv-row cv-row--top">
                 <label className="cv-label">
                   Supporting Files{isGeneralPurpose ? <> {mark(hasSupportingFiles)}</> : null}

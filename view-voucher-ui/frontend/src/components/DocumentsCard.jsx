@@ -212,6 +212,7 @@ export default function DocumentsCard({ data, onPreview, onDeleteAttachment, onU
     attachments,
     purchaseOrderDocs,
     salesOrderDocs,
+    invoiceDocs,
     swiftProofs,
     swiftProxy,
     documents,
@@ -219,6 +220,7 @@ export default function DocumentsCard({ data, onPreview, onDeleteAttachment, onU
   } = data
   const poDocs = Array.isArray(purchaseOrderDocs) ? purchaseOrderDocs : []
   const soDocs = Array.isArray(salesOrderDocs) ? salesOrderDocs : []
+  const invDocs = Array.isArray(invoiceDocs) ? invoiceDocs : []
   const supportFiles = Array.isArray(attachments) ? attachments : []
   const proofs = Array.isArray(swiftProofs) && swiftProofs.length > 0
     ? swiftProofs
@@ -234,7 +236,7 @@ export default function DocumentsCard({ data, onPreview, onDeleteAttachment, onU
         }]
       : [])
 
-  const supportCount = supportFiles.length + soDocs.length + poDocs.length
+  const supportCount = supportFiles.length + soDocs.length + poDocs.length + invDocs.length
   const proofCount = proofs.length
   if (supportCount === 0 && proofCount === 0 && !documents?.mismatch) return null
 
@@ -245,6 +247,28 @@ export default function DocumentsCard({ data, onPreview, onDeleteAttachment, onU
     <div className="vv-docs-stack no-print">
       {(supportCount > 0 || documents?.mismatch) ? (
         <DocsSection id="attachments" title="Supporting Documents" countLabel={supportCount > 0 ? supportLabel : null}>
+          {invDocs.map((inv) => {
+            const viewUrl = withPoEmbed(String(inv.pdfLink || '').replace(/([?&])download=1(&|$)/, '$1').replace(/[?&]$/, ''))
+            const downloadUrl = (() => {
+              const base = String(inv.pdfLink || '').replace(/([?&])download=1(&|$)/, '$1').replace(/[?&]$/, '')
+              if (!base) return undefined
+              return base + (base.includes('?') ? '&' : '?') + 'autodownload=1'
+            })()
+            return (
+              <GmailAttachCard
+                key={`inv-${inv.id}`}
+                iconClass="fa-file-invoice"
+                name={`${inv.invoiceNumber}.pdf`}
+                sub="Customer Invoice"
+                caption="Customer invoice"
+                onView={() => onPreview(viewUrl, 'sales_invoice', false)}
+                downloadHref={downloadUrl}
+                previewUrl={viewUrl}
+                htmlEmbed
+              />
+            )
+          })}
+
           {soDocs.map((so) => {
             const viewUrl = withPoEmbed(String(so.pdfLink || '').replace(/([?&])download=1(&|$)/, '$1').replace(/[?&]$/, ''))
             const downloadUrl = (() => {

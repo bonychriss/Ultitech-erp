@@ -350,6 +350,75 @@ function vv_sales_order_docs(PDO $pdo, array $voucher): array
 }
 
 /**
+ * Linked customer invoices for the supporting-documents row.
+ *
+ * @return list<array{id:int,invoiceNumber:string,customerName:string,orderId:int,pdfLink:string}>
+ */
+function vv_allowed_invoice_ids(array $voucher): array
+{
+    if (function_exists('parseLinkedInvoiceIdsFromVoucher')) {
+        $out = [];
+        foreach (parseLinkedInvoiceIdsFromVoucher($voucher) as $id) {
+            $id = (int) $id;
+            if ($id > 0) {
+                $out[] = $id;
+            }
+        }
+
+        return $out;
+    }
+
+    return [];
+}
+
+function vv_invoice_docs(PDO $pdo, array $voucher): array
+{
+    $ids = vv_allowed_invoice_ids($voucher);
+    if ($ids === []) {
+        return [];
+    }
+
+    $salesPdo = $pdo;
+    if (!function_exists('tableExists') || !tableExists('invoices', $salesPdo)) {
+        return [];
+    }
+
+    $docs = [];
+    try {
+        $stmt = $salesPdo->prepare(
+            'SELECT i.id, i.invoice_number, i.order_id, '
+            . "COALESCE(c.company_name, c.contact_person, '') AS customer_name "
+            . 'FROM invoices i '
+            . 'LEFT JOIN customers c ON c.id = i.customer_id '
+            . 'WHERE i.id = ? LIMIT 1'
+        );
+        foreach ($ids as $iid) {
+            $stmt->execute([$iid]);
+            $row = $stmt->fetch(PDO::FETCH_ASSOC);
+            if (!$row) {
+                continue;
+            }
+            $invNo = trim((string) ($row['invoice_number'] ?? ''));
+            if ($invNo === '') {
+                $invNo = 'INV-' . $iid;
+            }
+            $pdf = function_exists('salesInvoicePrintPdfUrl') ? salesInvoicePrintPdfUrl($iid) : '';
+            $docs[] = [
+                'id' => $iid,
+                'invoiceNumber' => $invNo,
+                'customerName' => (string) ($row['customer_name'] ?? ''),
+                'orderId' => (int) ($row['order_id'] ?? 0),
+                'pdfLink' => $pdf,
+            ];
+        }
+    } catch (Throwable $e) {
+        return [];
+    }
+
+    return $docs;
+}
+
+/**
  * Load structured voucher view payload for the React UI and JSON API.
  *
  * @return array{ok:bool,error?:string,code?:int,payload?:array}
@@ -429,6 +498,24 @@ function vv_load_view_payload(PDO $pdo, int $voucherId, array $opts = []): array
     $attachments = function_exists('getVoucherAttachments') ? getVoucherAttachments($voucherId) : [];
     $purchaseOrderDocs = vv_purchase_order_docs($pdo, $voucher, $voucherId);
     $salesOrderDocs = vv_sales_order_docs($pdo, $voucher);
+    $invoiceDocs = vv_invoice_docs($pdo, $voucher);
+    if ($invoiceDocs !== []) {
+        $coveredOrderIds = [];
+        foreach ($invoiceDocs as $invDoc) {
+            $oid = (int) ($invDoc['orderId'] ?? 0);
+            if ($oid > 0) {
+                $coveredOrderIds[$oid] = $oid;
+            }
+        }
+        if ($coveredOrderIds !== []) {
+            $salesOrderDocs = array_values(array_filter(
+                $salesOrderDocs,
+                static function ($so) use ($coveredOrderIds) {
+                    return !isset($coveredOrderIds[(int) ($so['id'] ?? 0)]);
+                }
+            ));
+        }
+    }
 
     $isPaid = isset($voucher['is_paid']) && (int) $voucher['is_paid'] === 1;
     $isPosted = isset($voucher['is_posted']) && (int) $voucher['is_posted'] === 1;
@@ -1267,7 +1354,7 @@ function vv_load_view_payload(PDO $pdo, int $voucherId, array $opts = []): array
 
     $declaredCount = isset($voucher['supporting_documents']) ? (int) $voucher['supporting_documents'] : 0;
     $uploadedFileCount = count($attachmentRows);
-    $visibleAttachmentCount = $uploadedFileCount + count($purchaseOrderDocs) + count($salesOrderDocs) + count($swiftProofRows);
+    $visibleAttachmentCount = $uploadedFileCount + count($purchaseOrderDocs) + count($salesOrderDocs) + count($invoiceDocs) + count($swiftProofRows);
     // Heal ghost qty: form posted a file count but nothing was stored on disk/DB.
     if ($declaredCount !== $uploadedFileCount) {
         try {
@@ -1364,6 +1451,7 @@ function vv_load_view_payload(PDO $pdo, int $voucherId, array $opts = []): array
             ],
             'attachments' => $attachmentRows,
             'salesOrderDocs' => $salesOrderDocs,
+            'invoiceDocs' => $invoiceDocs,
             'purchaseOrderDocs' => $purchaseOrderDocs,
             'swiftProofs' => $swiftProofRows,
             'swiftProxy' => $swiftProxy,
@@ -1372,7 +1460,7 @@ function vv_load_view_payload(PDO $pdo, int $voucherId, array $opts = []): array
                 'headerCount' => $headerCount,
                 'declaredCount' => $declaredCount,
                 'mismatch' => $mismatch,
-                'hasSupporting' => !empty($attachmentRows) || !empty($purchaseOrderDocs) || !empty($salesOrderDocs) || !empty($swiftProofRows) || $declaredCount > 0,
+                'hasSupporting' => !empty($attachmentRows) || !empty($purchaseOrderDocs) || !empty($salesOrderDocs) || !empty($invoiceDocs) || !empty($swiftProofRows) || $declaredCount > 0,
             ],
             'comments' => array_map(static function ($vc) use ($commentReactionsByLog, $commentRepliesByLog) {
                 $logId = (int) ($vc['id'] ?? 0);

@@ -56,6 +56,18 @@ try {
         } catch (Throwable $ePoIds) { /* ignore */
         }
     }
+    if (!in_array('linked_invoice_id', $pvColsInit, true)) {
+        try {
+            $pdo->exec("ALTER TABLE payment_vouchers ADD COLUMN linked_invoice_id INT NULL");
+        } catch (Throwable $eInv) { /* ignore */
+        }
+    }
+    if (!in_array('linked_invoice_ids', $pvColsInit, true)) {
+        try {
+            $pdo->exec("ALTER TABLE payment_vouchers ADD COLUMN linked_invoice_ids TEXT NULL");
+        } catch (Throwable $eInvIds) { /* ignore */
+        }
+    }
 } catch (Throwable $e0) { /* ignore */
 }
 
@@ -115,6 +127,28 @@ try {
     ")->fetchAll() ?: [];
 } catch (Throwable $e) {
     $salesOrders = [];
+}
+
+$customerInvoices = [];
+try {
+    if (function_exists('tableExists') && tableExists('invoices', $pdo)) {
+        $customerInvoices = $pdo->query("
+            SELECT
+                i.id,
+                i.invoice_number,
+                i.status,
+                i.order_id,
+                i.invoice_date,
+                COALESCE(c.company_name, c.contact_person, 'Unknown Customer') AS customer_name
+            FROM invoices i
+            LEFT JOIN customers c ON c.id = i.customer_id
+            WHERE LOWER(TRIM(COALESCE(i.status, ''))) NOT IN ('cancelled', 'canceled')
+            ORDER BY i.invoice_date DESC, i.id DESC
+            LIMIT 500
+        ")->fetchAll(PDO::FETCH_ASSOC) ?: [];
+    }
+} catch (Throwable $e) {
+    $customerInvoices = [];
 }
 
 // Purchase orders for Stock Purchase linking (all POs; newest / current first).
@@ -396,6 +430,51 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $linked_sales_order_ids = [];
             }
         }
+
+        $linked_invoice_ids_raw = trim((string) ($_POST['linked_invoice_ids'] ?? ''));
+        $linked_invoice_ids = [];
+        if ($linked_invoice_ids_raw !== '') {
+            $invParts = preg_split('/\s*,\s*/', $linked_invoice_ids_raw);
+            if (is_array($invParts)) {
+                foreach ($invParts as $p) {
+                    $id = (int) $p;
+                    if ($id > 0) {
+                        $linked_invoice_ids[$id] = $id;
+                    }
+                }
+            }
+        } elseif (isset($_POST['linked_invoice_id']) && (int) $_POST['linked_invoice_id'] > 0) {
+            $id = (int) $_POST['linked_invoice_id'];
+            $linked_invoice_ids[$id] = $id;
+        }
+        $linked_invoice_ids = array_values($linked_invoice_ids);
+        if (!empty($linked_invoice_ids)) {
+            try {
+                $chkInv = $pdo->prepare('SELECT id, order_id FROM invoices WHERE id = ?');
+                $validInv = [];
+                $soById = [];
+                foreach ($linked_sales_order_ids as $sid) {
+                    $soById[(int) $sid] = (int) $sid;
+                }
+                foreach ($linked_invoice_ids as $iid) {
+                    $chkInv->execute([(int) $iid]);
+                    $invRow = $chkInv->fetch(PDO::FETCH_ASSOC);
+                    if (!$invRow) {
+                        continue;
+                    }
+                    $validInv[] = (int) $invRow['id'];
+                    $oid = (int) ($invRow['order_id'] ?? 0);
+                    if ($oid > 0) {
+                        $soById[$oid] = $oid;
+                    }
+                }
+                $linked_invoice_ids = $validInv;
+                $linked_sales_order_ids = array_values($soById);
+            } catch (Throwable $e) {
+                $linked_invoice_ids = [];
+            }
+        }
+        $linked_invoice_id = !empty($linked_invoice_ids) ? (int) $linked_invoice_ids[0] : 0;
         $linked_sales_order_id = !empty($linked_sales_order_ids) ? (int) $linked_sales_order_ids[0] : 0;
         $supporting_documents = isset($_POST['supporting_documents']) ? intval($_POST['supporting_documents']) : 0;
         $applicant = trim((string) ($_POST['applicant'] ?? ''));
@@ -414,6 +493,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ((isAdmin() || isFinance()) && isset($_POST['is_restricted'])) {
             $is_restricted = 1;
         }
+
+        $customer_invoice_no = function_exists('voucherNormalizeCustomerInvoiceNo')
+            ? voucherNormalizeCustomerInvoiceNo((string) ($_POST['customer_invoice_no'] ?? ''))
+            : strtoupper(trim((string) ($_POST['customer_invoice_no'] ?? '')));
 
         if (!$isDraft) {
             if (empty($payee_name) || empty($description) || empty($date_created)) {
@@ -444,6 +527,31 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     : 0;
                 if ($queuedFiles < 1) {
                     throw new Exception('Please upload at least one supporting file for General Payment vouchers');
+                }
+            }
+            if ($customer_invoice_no === '' && !empty($_FILES['supporting_files']['name'])) {
+                $origNames = $_FILES['supporting_files']['name'];
+                $origNames = is_array($origNames) ? $origNames : [$origNames];
+                foreach ($origNames as $origName) {
+                    if (!function_exists('voucherLooksLikeCustomerInvoiceNo') || !voucherLooksLikeCustomerInvoiceNo((string) $origName)) {
+                        continue;
+                    }
+                    $fromFile = voucherNormalizeCustomerInvoiceNo((string) $origName);
+                    if ($fromFile !== '') {
+                        $customer_invoice_no = $fromFile;
+                        break;
+                    }
+                }
+            }
+            if ($customer_invoice_no !== '' && function_exists('voucherFindDuplicateCustomerInvoice')) {
+                $dupInv = voucherFindDuplicateCustomerInvoice($pdo, $customer_invoice_no, 0);
+                if ($dupInv) {
+                    $dupNo = trim((string) ($dupInv['voucher_no'] ?? ''));
+                    throw new Exception(
+                        'This customer invoice is already used'
+                        . ($dupNo !== '' ? ' on voucher ' . $dupNo : '')
+                        . '.'
+                    );
                 }
             }
         } elseif ($voucher_purpose !== 'stock_purchase') {
@@ -624,6 +732,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (in_array('linked_sales_order_ids', $pvCols, true)) {
             $insertCols[] = 'linked_sales_order_ids';
             $insertVals[] = !empty($linked_sales_order_ids) ? json_encode($linked_sales_order_ids) : null;
+        }
+        if (in_array('linked_invoice_id', $pvCols, true)) {
+            $insertCols[] = 'linked_invoice_id';
+            $insertVals[] = ($linked_invoice_id > 0 ? $linked_invoice_id : null);
+        }
+        if (in_array('linked_invoice_ids', $pvCols, true)) {
+            $insertCols[] = 'linked_invoice_ids';
+            $insertVals[] = !empty($linked_invoice_ids) ? json_encode($linked_invoice_ids) : null;
+        }
+        if (function_exists('voucherEnsureCustomerInvoiceNoColumn')) {
+            voucherEnsureCustomerInvoiceNoColumn($pdo);
+            try {
+                $pvCols = $pdo->query('SHOW COLUMNS FROM payment_vouchers')->fetchAll(PDO::FETCH_COLUMN) ?: $pvCols;
+            } catch (Throwable $eColsInvNo) {
+                // keep prior $pvCols
+            }
+        }
+        if (in_array('customer_invoice_no', $pvCols, true)) {
+            $insertCols[] = 'customer_invoice_no';
+            $insertVals[] = ($customer_invoice_no !== '' ? $customer_invoice_no : null);
         }
         if (in_array('company_id', $pvCols, true)) {
             $insertCols[] = 'company_id';
@@ -1125,6 +1253,7 @@ $GLOBALS['ERP_VOUCHER_CONTEXT'] = [
         'users' => is_array($allUsers) ? $allUsers : [],
         'financeUsers' => is_array($financeUsers) ? $financeUsers : [],
         'salesOrders' => is_array($salesOrders) ? $salesOrders : [],
+        'customerInvoices' => is_array($customerInvoices) ? $customerInvoices : [],
         'purchaseOrders' => is_array($purchaseOrders) ? $purchaseOrders : [],
         'flash' => $voucherCreateSuccess,
         'error' => $error,

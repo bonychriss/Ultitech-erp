@@ -12,6 +12,7 @@ require_once dirname(__DIR__, 2) . '/includes/voucher_tax_types.php';
  *   users?: list<array<string,mixed>>,
  *   financeUsers?: list<array<string,mixed>>,
  *   salesOrders?: list<array<string,mixed>>,
+ *   customerInvoices?: list<array<string,mixed>>,
  *   purchaseOrders?: list<array<string,mixed>>,
  *   flash?: array{title?:string,message?:string,variant?:string}|null,
  *   error?: string,
@@ -58,6 +59,20 @@ function createVoucherBuildClientCfg(array $data = []): array
                 'customer_name' => (string) ($r['customer_name'] ?? ''),
                 'salesperson_name' => (string) ($r['salesperson_name'] ?? ''),
                 'status' => (string) ($r['status'] ?? ''),
+            ];
+        }
+        return $out;
+    };
+
+    $mapCustomerInvoices = static function (array $rows): array {
+        $out = [];
+        foreach ($rows as $r) {
+            $out[] = [
+                'id' => (int) ($r['id'] ?? 0),
+                'invoice_number' => (string) ($r['invoice_number'] ?? ''),
+                'customer_name' => (string) ($r['customer_name'] ?? ''),
+                'status' => (string) ($r['status'] ?? ''),
+                'order_id' => (int) ($r['order_id'] ?? 0),
             ];
         }
         return $out;
@@ -185,9 +200,15 @@ function createVoucherBuildClientCfg(array $data = []): array
             : (function_exists('app_url')
                 ? app_url('/employee/create-voucher-ui/api/payees.php')
                 : 'create-voucher-ui/api/payees.php'),
+        'checkInvoiceUrl' => function_exists('company_url')
+            ? company_url('employee/create-voucher-ui/api/check-customer-invoice.php')
+            : (function_exists('app_url')
+                ? app_url('/employee/create-voucher-ui/api/check-customer-invoice.php')
+                : 'create-voucher-ui/api/check-customer-invoice.php'),
         'users' => $mapUserNames(is_array($data['users'] ?? null) ? $data['users'] : []),
         'financeUsers' => $mapUserNames(is_array($data['financeUsers'] ?? null) ? $data['financeUsers'] : []),
         'salesOrders' => $mapSalesOrders(is_array($data['salesOrders'] ?? null) ? $data['salesOrders'] : []),
+        'customerInvoices' => $mapCustomerInvoices(is_array($data['customerInvoices'] ?? null) ? $data['customerInvoices'] : []),
         'purchaseOrders' => $mapPurchaseOrders(is_array($data['purchaseOrders'] ?? null) ? $data['purchaseOrders'] : []),
         'poViewBaseUrl' => function_exists('company_url')
             ? company_url('stock/modules/purchases/view_po.php')
@@ -204,6 +225,11 @@ function createVoucherBuildClientCfg(array $data = []): array
             : (function_exists('app_url')
                 ? app_url('/modules/sales/orders/print.php')
                 : '../modules/sales/orders/print.php'),
+        'invoiceDocumentUrl' => function_exists('company_url')
+            ? company_url('modules/sales/invoices/print.php')
+            : (function_exists('app_url')
+                ? app_url('/modules/sales/invoices/print.php')
+                : '../modules/sales/invoices/print.php'),
         'flash' => $data['flash'] ?? null,
         'error' => (string) ($data['error'] ?? ''),
     ];

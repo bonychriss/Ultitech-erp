@@ -14472,6 +14472,43 @@ function parseLinkedSalesOrderIdsFromVoucher(array $voucher): array
 }
 
 /**
+ * Parse linked sales invoice id(s) stored on a payment voucher row.
+ *
+ * @return int[]
+ */
+function parseLinkedInvoiceIdsFromVoucher(array $voucher): array
+{
+    $linkedIds = [];
+    $idsRaw = trim((string) ($voucher['linked_invoice_ids'] ?? ''));
+    if ($idsRaw !== '') {
+        $decoded = json_decode($idsRaw, true);
+        if (is_array($decoded)) {
+            foreach ($decoded as $idVal) {
+                $idInt = (int) $idVal;
+                if ($idInt > 0) {
+                    $linkedIds[$idInt] = $idInt;
+                }
+            }
+        } else {
+            foreach (preg_split('/\s*,\s*/', $idsRaw) as $idVal) {
+                $idInt = (int) $idVal;
+                if ($idInt > 0) {
+                    $linkedIds[$idInt] = $idInt;
+                }
+            }
+        }
+    }
+    if ($linkedIds === [] && !empty($voucher['linked_invoice_id'])) {
+        $idInt = (int) $voucher['linked_invoice_id'];
+        if ($idInt > 0) {
+            $linkedIds[$idInt] = $idInt;
+        }
+    }
+
+    return array_values($linkedIds);
+}
+
+/**
  * Sales orders linked to a voucher (for Supporting Documents PDF cards).
  *
  * @return array<int, array<string, mixed>>
@@ -15214,6 +15251,131 @@ function salesOrderPrintPdfUrl(int $orderId, bool $forceDownload = false): strin
     $path = '/modules/sales/orders/print.php?' . $query;
 
     return function_exists('app_url') ? app_url($path) : $path;
+}
+
+/** Public URL to view/print a sales (customer) invoice. */
+function salesInvoicePrintPdfUrl(int $invoiceId, bool $forceDownload = false): string
+{
+    if ($invoiceId <= 0) {
+        return '';
+    }
+    $query = 'id=' . $invoiceId;
+    if ($forceDownload) {
+        $query .= '&autodownload=1';
+    }
+    $slug = '';
+    if (!empty($_SESSION['company_slug'])) {
+        $slug = strtolower(trim((string) $_SESSION['company_slug']));
+    } elseif (function_exists('getRequestedCompanySlug')) {
+        $slug = strtolower(trim(getRequestedCompanySlug()));
+    }
+    if ($slug !== '' && function_exists('company_url')) {
+        return company_url('modules/sales/invoices/print.php', $slug) . '?' . $query;
+    }
+    $path = '/modules/sales/invoices/print.php?' . $query;
+
+    return function_exists('app_url') ? app_url($path) : $path;
+}
+
+function voucherNormalizeCustomerInvoiceNo(string $raw): string
+{
+    $s = strtoupper(trim($raw));
+    $s = preg_replace('/\s+/', '', $s) ?? $s;
+    $s = preg_replace('/\.(pdf|jpe?g|png|gif|webp|bmp|docx?|xlsx?)$/i', '', $s) ?? $s;
+
+    return $s;
+}
+
+function voucherLooksLikeCustomerInvoiceNo(string $raw): bool
+{
+    $norm = voucherNormalizeCustomerInvoiceNo($raw);
+
+    return $norm !== '' && preg_match('/[0-9]/', $norm) === 1;
+}
+
+function voucherEnsureCustomerInvoiceNoColumn(?PDO $connection = null): void
+{
+    global $pdo;
+    $db = $connection instanceof PDO ? $connection : $pdo;
+    if (!($db instanceof PDO) || !function_exists('tableExists') || !tableExists('payment_vouchers', $db)) {
+        return;
+    }
+    try {
+        $cols = $db->query('SHOW COLUMNS FROM payment_vouchers')->fetchAll(PDO::FETCH_COLUMN) ?: [];
+        if (!in_array('customer_invoice_no', $cols, true)) {
+            $db->exec('ALTER TABLE payment_vouchers ADD COLUMN customer_invoice_no VARCHAR(80) NULL');
+        }
+    } catch (Throwable $e) {
+        /* ignore */
+    }
+}
+
+/**
+ * @return array{id:int,voucher_no:string}|null
+ */
+function voucherFindDuplicateCustomerInvoice(?PDO $connection, string $invoiceNo, int $excludeVoucherId = 0): ?array
+{
+    $norm = voucherNormalizeCustomerInvoiceNo($invoiceNo);
+    if ($norm === '') {
+        return null;
+    }
+    global $pdo;
+    $db = $connection instanceof PDO ? $connection : $pdo;
+    if (!($db instanceof PDO)) {
+        return null;
+    }
+    voucherEnsureCustomerInvoiceNoColumn($db);
+    $excludeVoucherId = max(0, $excludeVoucherId);
+    try {
+        $stmt = $db->prepare(
+            "SELECT id, voucher_no FROM payment_vouchers
+             WHERE customer_invoice_no IS NOT NULL AND TRIM(customer_invoice_no) <> ''
+               AND UPPER(REPLACE(TRIM(customer_invoice_no), ' ', '')) = ?
+               AND id <> ?
+               AND LOWER(TRIM(COALESCE(status, ''))) NOT IN ('rejected')
+             ORDER BY id DESC
+             LIMIT 1"
+        );
+        $stmt->execute([$norm, $excludeVoucherId]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        if ($row) {
+            return [
+                'id' => (int) $row['id'],
+                'voucher_no' => (string) ($row['voucher_no'] ?? ''),
+            ];
+        }
+    } catch (Throwable $e) {
+        /* column may not exist yet */
+    }
+    if (!function_exists('tableExists') || !tableExists('voucher_attachments', $db)) {
+        return null;
+    }
+    try {
+        $stmt = $db->prepare(
+            "SELECT pv.id, pv.voucher_no, va.original_name
+             FROM voucher_attachments va
+             INNER JOIN payment_vouchers pv ON pv.id = va.voucher_id
+             WHERE va.voucher_id <> ?
+               AND LOWER(TRIM(COALESCE(pv.status, ''))) NOT IN ('rejected')
+               AND va.original_name IS NOT NULL AND TRIM(va.original_name) <> ''
+             ORDER BY va.id DESC
+             LIMIT 4000"
+        );
+        $stmt->execute([$excludeVoucherId]);
+        while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
+            $fileNorm = voucherNormalizeCustomerInvoiceNo((string) ($row['original_name'] ?? ''));
+            if ($fileNorm !== '' && $fileNorm === $norm) {
+                return [
+                    'id' => (int) $row['id'],
+                    'voucher_no' => (string) ($row['voucher_no'] ?? ''),
+                ];
+            }
+        }
+    } catch (Throwable $e) {
+        return null;
+    }
+
+    return null;
 }
 
 /**

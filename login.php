@@ -1,5 +1,7 @@
 <?php
-define('ERP_SKIP_SYSTEM_FONT_OB', true);
+if (!defined('ERP_SKIP_SYSTEM_FONT_OB')) {
+    define('ERP_SKIP_SYSTEM_FONT_OB', true);
+}
 // Load shared bootstrap (starts session, sets cookie params, DB, etc.) before any output
 require_once __DIR__ . '/includes/functions.php';
 

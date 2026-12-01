@@ -312,6 +312,24 @@ async function orderPdfWaitForAssets() {
   }));
 }
 
+function orderPdfA4WindowPx(el) {
+  if (window.SalesDocumentPdfCapture && typeof window.SalesDocumentPdfCapture.a4CaptureWindowPx === 'function') {
+    return window.SalesDocumentPdfCapture.a4CaptureWindowPx(el);
+  }
+  const a4 = Math.round((210 * 96) / 25.4);
+  const scrollW = el && el.scrollWidth ? el.scrollWidth : 0;
+  return Math.max(a4 + 48, scrollW, 840);
+}
+
+function orderPdfForceA4Sheet(node) {
+  if (!node || !node.style) return;
+  node.style.width = '210mm';
+  node.style.maxWidth = '210mm';
+  node.style.minWidth = '210mm';
+  node.style.overflow = 'visible';
+  node.style.boxSizing = 'border-box';
+}
+
 async function orderPdfElementToCanvas(el, options = {}) {
   const stripImages = options.stripImages === true;
   if (!el) throw new Error('Nothing to capture for PDF.');
@@ -330,27 +348,33 @@ async function orderPdfElementToCanvas(el, options = {}) {
   const desktopCapture = document.documentElement.classList.contains('ov-pdf-desktop-capture');
   let layoutFromClone = null;
   const marker = `pdf-cap-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  const prev = {
+    width: el.style.width,
+    maxWidth: el.style.maxWidth,
+    minWidth: el.style.minWidth,
+    overflow: el.style.overflow,
+    boxSizing: el.style.boxSizing,
+  };
+  orderPdfForceA4Sheet(el);
   el.setAttribute('data-pdf-capture', marker);
+  const captureW = orderPdfA4WindowPx(el);
   const html2canvasOpts = {
     scale: options.scale || orderPdfCaptureScale(el),
     logging: false,
     backgroundColor: '#ffffff',
     scrollX: 0,
     scrollY: -window.scrollY,
-    windowWidth: desktopCapture
-      ? Math.max(el.scrollWidth, 1100)
-      : Math.max(el.scrollWidth, Math.round((210 * 96) / 25.4) + 48, 840),
-    windowHeight: desktopCapture ? Math.max(el.scrollHeight, el.offsetHeight, 1400) : el.scrollHeight,
+    windowWidth: captureW,
+    windowHeight: desktopCapture
+      ? Math.max(el.scrollHeight, el.offsetHeight, 1400)
+      : Math.max(el.scrollHeight || 0, el.offsetHeight || 0, 1123),
+    width: captureW,
     onclone: (clonedDoc, clonedEl) => {
+      clonedDoc.documentElement.classList.add('ov-pdf-desktop-capture');
       orderPdfPrepareCloneForCapture(clonedDoc);
-      if (desktopCapture) {
-        clonedDoc.documentElement.classList.add('ov-pdf-desktop-capture');
-        clonedDoc.querySelectorAll('.sheet-container, .spare-sheet, .truck-sheet, .truck-sheet-second').forEach((node) => {
-          node.style.width = '210mm';
-          node.style.maxWidth = '210mm';
-          node.style.minWidth = '210mm';
-        });
-      }
+      clonedDoc.querySelectorAll(
+        '.sheet-container, .spare-sheet, .truck-sheet, .truck-sheet-second, .doc-terms-sheet'
+      ).forEach(orderPdfForceA4Sheet);
       if (stripImages) {
         clonedDoc.querySelectorAll('img').forEach((img) => img.remove());
       }
@@ -373,6 +397,11 @@ async function orderPdfElementToCanvas(el, options = {}) {
     return { canvas, layout: layoutFromClone || orderPdfMeasureLayout(el) };
   } finally {
     el.removeAttribute('data-pdf-capture');
+    el.style.width = prev.width;
+    el.style.maxWidth = prev.maxWidth;
+    el.style.minWidth = prev.minWidth;
+    el.style.overflow = prev.overflow;
+    el.style.boxSizing = prev.boxSizing;
   }
 }
 
@@ -528,11 +557,8 @@ export async function generateOrderPdf(displayOrderNumber, onProgress) {
   report(8, 'Document assets loaded');
 
   const doc = new JsPDF({ orientation: 'p', unit: 'mm', format: 'a4' });
-  const mobileLayout = orderPdfNeedsDesktopCapture();
-  if (mobileLayout) {
-    document.documentElement.classList.add('ov-pdf-desktop-capture');
-    await orderPdfNextFrame();
-  }
+  document.documentElement.classList.add('ov-pdf-desktop-capture');
+  await orderPdfNextFrame();
 
   try {
     const elements = orderPdfCaptureElements();
@@ -555,9 +581,7 @@ export async function generateOrderPdf(displayOrderNumber, onProgress) {
       report(92, 'Catalog added');
     }
   } finally {
-    if (mobileLayout) {
-      document.documentElement.classList.remove('ov-pdf-desktop-capture');
-    }
+    document.documentElement.classList.remove('ov-pdf-desktop-capture');
   }
 
   report(94, 'Finalizing PDF file...');

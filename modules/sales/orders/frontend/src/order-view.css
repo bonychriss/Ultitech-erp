@@ -506,7 +506,39 @@
 
 .ov-document-wrap .sheet-container {
   position: relative;
-  overflow: hidden;
+  overflow: visible;
+}
+
+.ov-document-wrap .quot-sheet-header,
+.ov-document-wrap .sheet-header,
+.ov-document-wrap .sheet-header-title {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.ov-document-wrap .quot-sheet-header .sheet-title,
+.ov-document-wrap .sheet-header .sheet-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding-right: 8px;
+}
+
+.ov-document-wrap .quot-company-block {
+  flex: 0 1 48%;
+  max-width: 48%;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  text-align: right;
+}
+
+.ov-document-wrap .quot-company-block img {
+  max-width: 100%;
+  height: auto;
 }
 
 .ov-document-wrap .invoice-paid-watermark {

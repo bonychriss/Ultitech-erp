@@ -25,6 +25,24 @@
       node.style.maxWidth = '210mm';
     });
 
+    clonedDoc.querySelectorAll('.quot-sheet-header, .sheet-header, .sheet-header-title, .spare-header').forEach(function (node) {
+      node.style.minWidth = '0';
+      node.style.maxWidth = '100%';
+      node.style.overflow = 'visible';
+    });
+    clonedDoc.querySelectorAll('.quot-company-block, .spare-header-left, .sheet-header > div:last-child').forEach(function (node) {
+      node.style.minWidth = '0';
+      node.style.maxWidth = '52%';
+      node.style.flex = '0 1 52%';
+      node.style.overflowWrap = 'anywhere';
+      node.style.wordBreak = 'break-word';
+      node.style.overflow = 'visible';
+    });
+    clonedDoc.querySelectorAll('.quot-company-block img, .spare-logo-img, .sheet-header img').forEach(function (img) {
+      img.style.maxWidth = '100%';
+      img.style.height = 'auto';
+    });
+
     clonedDoc.querySelectorAll('.o-totals-table, .totals-table').forEach(function (table) {
       table.style.width = 'auto';
       table.style.minWidth = '300px';

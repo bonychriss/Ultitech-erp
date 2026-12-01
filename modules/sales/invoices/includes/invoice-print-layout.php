@@ -89,7 +89,22 @@ function sales_invoice_print_layout_html(
     display: flex;
     justify-content: space-between;
     align-items: flex-start;
+    gap: 12px;
+    min-width: 0;
     margin-bottom: 12px;
+}
+#<?= htmlspecialchars($wrapId, ENT_QUOTES, 'UTF-8') ?> .sheet-header .quot-company-block {
+    flex: 0 1 52%;
+    width: auto;
+    max-width: 52%;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+    text-align: right;
+}
+#<?= htmlspecialchars($wrapId, ENT_QUOTES, 'UTF-8') ?> .sheet-header .quot-company-block img {
+    max-width: 100%;
+    height: auto;
 }
 #<?= htmlspecialchars($wrapId, ENT_QUOTES, 'UTF-8') ?> .sheet-header--continued { margin-bottom: 8px; }
 #<?= htmlspecialchars($wrapId, ENT_QUOTES, 'UTF-8') ?> .sheet-title {
@@ -252,7 +267,7 @@ function sales_invoice_print_layout_html(
                     <h1 class="sheet-title">
                         Invoice # <?= htmlspecialchars((string) ($invoice['invoice_number'] ?? '')) ?>
                     </h1>
-                    <div style="text-align: right; width: 60%;">
+                    <div class="quot-company-block">
                         <?php if ($invoiceLogoUrl !== ''): ?>
                         <img src="<?= htmlspecialchars($invoiceLogoUrl) ?>" alt="Company Logo" style="max-height: <?= $page_idx === 0 ? '80px' : '44px' ?>; max-width: 220px; object-fit: contain; margin-bottom: <?= $page_idx === 0 ? '10px' : '0' ?>;" onerror="this.style.display='none'">
                         <?php endif; ?>

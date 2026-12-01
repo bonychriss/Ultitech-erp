@@ -362,6 +362,17 @@ if ($isAdmin) {
     ]);
 }
 
+if ($isAdmin || $isRootAdminUsername) {
+    $push([
+        'id' => 'users',
+        'label' => 'Users',
+        'desc' => 'Manage Staff Accounts & Access',
+        'href' => $companyRoute('admin/manage-users.php') . '?module=users',
+        'icon' => 'users',
+        'color' => '#1d4ed8',
+    ]);
+}
+
 $push([
     'id' => 'layout',
     'label' => 'Layout',

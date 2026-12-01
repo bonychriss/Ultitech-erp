@@ -83,6 +83,10 @@ if (strpos($script_name, '/modules/cover-page/') !== false) {
 if (strpos($script_name, '/dispatch/') !== false) {
     $active_module = 'dispatch';
 }
+if ($current_page === 'manage-users.php' || (isset($_GET['module']) && (string) $_GET['module'] === 'users')) {
+    $active_module = 'users';
+    $_SESSION['active_module'] = 'users';
+}
 
 $roleNorm = strtolower(trim((string)($_SESSION['role'] ?? '')));
 $is_admin = ($roleNorm === 'admin' || $roleNorm === 'administrator' || $roleNorm === 'superadmin' || $roleNorm === 'super_admin' || $roleNorm === 'company_admin' || $roleNorm === 'owner');
@@ -380,9 +384,8 @@ switch ($active_module) {
             addItem($menuItems, 'create', 'Create Voucher', 'document-text', $prefix . 'employee/create-voucher.php?module=voucher');
             addItem($menuItems, 'all', 'View All', 'clipboard', $prefix . 'admin/all-vouchers.php?module=voucher');
             addItem($menuItems, 'credit-vouchers', 'Credit Vouchers', 'credit-card', $prefix . 'admin/dashboard.php?module=voucher&payment=credit');
-            addItem($menuItems, 'users', 'Manage Users', 'users', $prefix . 'admin/manage-users.php?module=voucher');
-            addItem($menuItems, 'reports', 'Reports', 'presentation', $prefix . 'admin/reports.php?module=voucher');
             addItem($menuItems, 'payees', 'Manage Payees', 'users', $prefix . 'admin/manage-payees.php?module=voucher');
+            addItem($menuItems, 'reports', 'Reports', 'presentation', $prefix . 'admin/reports.php?module=voucher');
         } else {
             addItem($menuItems, 'ai_assistant', 'AI Assistant', 'robot', $prefix . 'employee/ai_assistant.php?module=voucher');
             addItem($menuItems, 'create', 'Create Voucher', 'document-text', $prefix . 'employee/create-voucher.php?module=voucher');
@@ -390,6 +393,12 @@ switch ($active_module) {
             addItem($menuItems, 'view', 'View Vouchers', 'ticket', $prefix . 'employee/my-vouchers.php?module=voucher');
             addItem($menuItems, 'credit-vouchers', 'Credit Vouchers', 'credit-card', $prefix . 'admin/dashboard.php?module=voucher&payment=credit');
             addItem($menuItems, 'export', 'Export Excel', 'archive', $prefix . 'export_vouchers_list.php');
+        }
+        break;
+
+    case 'users':
+        if ($is_admin) {
+            addItem($menuItems, 'users', 'Manage Users', 'users', $prefix . 'admin/manage-users.php?module=users');
         }
         break;
 

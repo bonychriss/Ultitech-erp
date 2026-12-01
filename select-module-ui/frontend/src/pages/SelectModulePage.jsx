@@ -14,6 +14,7 @@ import {
   Receipt,
   Server,
   Star,
+  Users,
 } from 'lucide-react'
 import crmIconSrc from '../assets/crm-icon.png'
 import storeIconSrc from '../assets/store-icon.png'
@@ -385,6 +386,7 @@ function VoucherIcon() {
 
 const ICONS = {
   voucher: VoucherIcon,
+  users: Users,
   attendance: AttendanceIcon,
   deliveries: DeliveryIcon,
   outstanding: OutstandingIcon,

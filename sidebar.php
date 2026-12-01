@@ -135,6 +135,10 @@ if (in_array($current_page, array('all-vouchers.php', 'my-vouchers.php', 'pendin
     && (!isset($_GET['module']) || (string) $_GET['module'] === '' || (string) $_GET['module'] === 'voucher')) {
     $active_module = 'voucher';
 }
+if ($current_page === 'manage-users.php' || (isset($_GET['module']) && (string) $_GET['module'] === 'users')) {
+    $active_module = 'users';
+    $_SESSION['active_module'] = 'users';
+}
 $isCompanySettingsPage = ($current_page === 'company-settings.php')
     && (stripos(str_replace('\\', '/', $script_name . ($_SERVER['REQUEST_URI'] ?? '')), 'company-settings.php') !== false);
 if ($isCompanySettingsPage) {
@@ -768,9 +772,8 @@ switch ($active_module) {
             addItem($menuItems, 'create', 'Create Voucher', 'file-plus', $prefix . 'employee/create-voucher.php?module=voucher');
             addItem($menuItems, 'all', 'View All', 'collection', $prefix . 'admin/all-vouchers.php?module=voucher');
             addItem($menuItems, 'credit-vouchers', 'Credit Vouchers', 'credit-card', $prefix . 'admin/dashboard.php?module=voucher&payment=credit');
-            addItem($menuItems, 'users', 'Manage Users', 'people-fill', $prefix . 'admin/manage-users.php?module=voucher');
-            addItem($menuItems, 'reports', 'Reports', 'bar-chart-line', $prefix . 'admin/reports.php?module=voucher');
             addItem($menuItems, 'payees', 'Manage Payees', 'person-lines-fill', $prefix . 'admin/manage-payees.php?module=voucher');
+            addItem($menuItems, 'reports', 'Reports', 'bar-chart-line', $prefix . 'admin/reports.php?module=voucher');
         } else {
             addItem($menuItems, 'ai_assistant', 'AI Assistant', 'stars', $prefix . 'employee/ai_assistant.php?module=voucher');
             addItem($menuItems, 'create', 'Create Voucher', 'file-plus', $prefix . 'employee/create-voucher.php?module=voucher');
@@ -781,6 +784,12 @@ switch ($active_module) {
             addItem($menuItems, 'export', 'Download Excel', 'download', $prefix . 'export_confirm.php');
         }
         addItem($menuItems, 'user-manual', 'User Guide', 'book', $prefix . 'employee/user-manual.php?module=voucher');
+        break;
+
+    case 'users':
+        if ($is_admin) {
+            addItem($menuItems, 'users', 'Manage Users', 'people-fill', $prefix . 'admin/manage-users.php?module=users');
+        }
         break;
 
     case 'attendance':

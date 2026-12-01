@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 /**
  * ERP entry for User Management — erp-laravel Domains/Admin + React UI.
- * URL: /{company}/admin/manage-users.php?module=voucher
+ * URL: /{company}/admin/manage-users.php?module=users
  */
 require_once __DIR__ . '/../includes/functions.php';
 

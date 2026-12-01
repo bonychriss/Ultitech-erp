@@ -56,21 +56,36 @@ function measureProductDropdownPopupStyle() {
   };
 }
 
+function pad2(n) {
+  return String(n).padStart(2, '0');
+}
+
+function localDateIso(date = new Date()) {
+  return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`;
+}
+
 function todayIso() {
-  return new Date().toISOString().slice(0, 10);
+  return localDateIso(new Date());
+}
+
+function addLocalDaysIso(days) {
+  const date = new Date();
+  date.setDate(date.getDate() + days);
+  return localDateIso(date);
 }
 
 function dueDateIso(days = 30) {
-  return new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  return addLocalDaysIso(days);
 }
 
 function validUntilIso(days = 7) {
-  return new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  return addLocalDaysIso(days);
 }
 
 const CATALOGUE_ITEMS_KEY = 'sales_catalogue_items';
 const CATALOGUE_SELECTION_DRAFT_KEY = 'sales_catalogue_items_draft';
 const LEGACY_QUOTE_FORM_DRAFT_KEY = 'sales_quote_form_draft';
+const QUOTE_DRAFT_SESSION_KEY = 'sales_quote_draft_session';
 
 function writeCatalogueSelectionDraft(rows) {
   try {
@@ -166,9 +181,34 @@ function readFormDraft(isQuote) {
   }
 }
 
+function quoteDraftSessionActive() {
+  try {
+    return sessionStorage.getItem(QUOTE_DRAFT_SESSION_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function markQuoteDraftSession() {
+  try {
+    sessionStorage.setItem(QUOTE_DRAFT_SESSION_KEY, '1');
+  } catch {
+    // ignore
+  }
+}
+
+function clearQuoteDraftSession() {
+  try {
+    sessionStorage.removeItem(QUOTE_DRAFT_SESSION_KEY);
+  } catch {
+    // ignore
+  }
+}
+
 function writeFormDraft(isQuote, payload) {
   try {
     localStorage.setItem(formDraftKey(isQuote), JSON.stringify(payload));
+    if (isQuote) markQuoteDraftSession();
   } catch {
     // ignore
   }
@@ -177,7 +217,10 @@ function writeFormDraft(isQuote, payload) {
 function clearFormDraft(isQuote) {
   try {
     localStorage.removeItem(formDraftKey(isQuote));
-    if (isQuote) localStorage.removeItem(LEGACY_QUOTE_FORM_DRAFT_KEY);
+    if (isQuote) {
+      localStorage.removeItem(LEGACY_QUOTE_FORM_DRAFT_KEY);
+      clearQuoteDraftSession();
+    }
   } catch {
     // ignore
   }
@@ -405,6 +448,15 @@ export default function InvoiceCreatePage({ mode = 'create' }) {
       const docIsQuote = (data.document_type || 'invoice') === 'quote';
       const pageParams = new URLSearchParams(window.location.search);
       const websiteQuote = pageParams.get('website_quote') || '';
+      const catalogueIdsParam = pageParams.get('catalogue_product_ids') || '';
+      let hasCatalogueHandoff = Boolean(catalogueIdsParam);
+      try {
+        hasCatalogueHandoff = hasCatalogueHandoff
+          || Boolean(localStorage.getItem(CATALOGUE_ITEMS_KEY))
+          || Boolean(localStorage.getItem(CATALOGUE_SELECTION_DRAFT_KEY));
+      } catch {
+        // ignore
+      }
       if (docIsQuote) {
         try {
           localStorage.removeItem(LEGACY_QUOTE_FORM_DRAFT_KEY);
@@ -412,7 +464,16 @@ export default function InvoiceCreatePage({ mode = 'create' }) {
           // ignore
         }
       }
-      const draft = websiteQuote ? null : readFormDraft(docIsQuote);
+      const continueQuoteDraft = !websiteQuote && (
+        !docIsQuote
+        || hasCatalogueHandoff
+        || quoteDraftSessionActive()
+        || Boolean(pageParams.get('customer_id'))
+      );
+      if (docIsQuote && !continueQuoteDraft) {
+        clearFormDraft(true);
+      }
+      const draft = websiteQuote || (docIsQuote && !continueQuoteDraft) ? null : readFormDraft(docIsQuote);
       if (websiteQuote) {
         setWebsiteQuoteNumber(websiteQuote);
         const missing = Number(pageParams.get('website_missing')) || 0;
@@ -430,7 +491,7 @@ export default function InvoiceCreatePage({ mode = 'create' }) {
       }
       if (draft) {
         if (draft.customerId) setCustomerId(String(draft.customerId));
-        if (draft.invoiceDate) setInvoiceDate(String(draft.invoiceDate));
+        if (!docIsQuote && draft.invoiceDate) setInvoiceDate(String(draft.invoiceDate));
         if (draft.dueDate) setDueDate(String(draft.dueDate));
         if (draft.validUntil) setValidUntil(String(draft.validUntil));
         if (draft.leadTime != null) setLeadTime(String(draft.leadTime));
@@ -522,6 +583,9 @@ export default function InvoiceCreatePage({ mode = 'create' }) {
         nextItems = mergeCatalogueLines(nextItems, catalogueMapped, () => emptyLine(data.tax_percentage || 18));
       }
       setItems(nextItems);
+      if (docIsQuote) {
+        setInvoiceDate(todayIso());
+      }
     } catch (err) {
       setErrors([err instanceof Error ? err.message : 'Failed to load form.']);
     } finally {
@@ -532,7 +596,7 @@ export default function InvoiceCreatePage({ mode = 'create' }) {
   useEffect(() => { loadInit(); }, [loadInit]);
 
   const persistFormDraft = useCallback(() => {
-    if (isEditMode || successfulSubmitRef.current || !init || loading) return;
+    if (isEditMode || successfulSubmitRef.current || saving || !init || loading) return;
     const hasLines = items.some((line) => Number(line.product_id) > 0);
     if (!hasLines && !customerId) return;
     writeFormDraft(isQuote, {
@@ -570,6 +634,7 @@ export default function InvoiceCreatePage({ mode = 'create' }) {
     exchangeRates,
     createdBy,
     items,
+    saving,
   ]);
 
   useEffect(() => {

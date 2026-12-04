@@ -111,14 +111,22 @@ function renderDocumentHtml(string $type, array $vars): string
         $dateFrom = (string) ($vars['dateFrom'] ?? '');
         $dateTo = (string) ($vars['dateTo'] ?? '');
         $monthly = $vars['monthly'] ?? [];
+        $transactions = is_array($vars['transactions'] ?? null) ? $vars['transactions'] : [];
         $grandTotal = (float) ($vars['grandTotal'] ?? 0);
         $sumPaid = (float) ($vars['sumPaid'] ?? 0);
         $sumBalance = (float) ($vars['sumBalance'] ?? 0);
         $openingBalance = (float) ($vars['openingBalance'] ?? 0);
+        $closingBalance = (float) ($vars['closingBalance'] ?? ($openingBalance + $sumBalance));
 
         $company = defined('COMPANY_NAME') ? COMPANY_NAME : 'Company';
-        $custName = htmlspecialchars((string) ($customer['company_name'] ?? 'Customer'));
-        $custCode = htmlspecialchars((string) ($customer['customer_code'] ?? ''));
+        $customerLabel = trim((string) ($vars['customerLabel'] ?? ''));
+        if ($customerLabel === '') {
+            $custName = (string) ($customer['company_name'] ?? 'Customer');
+            $custCode = (string) ($customer['customer_code'] ?? '');
+            $customerLabel = $custCode !== '' ? $custName . ' (' . $custCode . ')' : $custName;
+        }
+        $custName = htmlspecialchars($customerLabel);
+        $custCode = '';
 
         $sectionsHtml = '';
         foreach ($monthly as $m) {
@@ -188,6 +196,54 @@ function renderDocumentHtml(string $type, array $vars): string
 </table>";
         }
 
+        if ($transactions !== []) {
+            $txnBody = '';
+            $n = 0;
+            foreach ($transactions as $row) {
+                $n++;
+                $dFmt = htmlspecialchars((string) ($row['transaction_date'] ?? ''));
+                if (function_exists('customer_statement_fmt_date')) {
+                    $dFmt = htmlspecialchars(customer_statement_fmt_date($row['transaction_date'] ?? null));
+                }
+                $gen = htmlspecialchars((string) ($row['generated_on'] ?? ''));
+                if (function_exists('customer_statement_fmt_date')) {
+                    $gen = htmlspecialchars(customer_statement_fmt_date($row['generated_on'] ?? null));
+                }
+                $desc = htmlspecialchars((string) ($row['description'] ?? ''));
+                $ref = htmlspecialchars(trim((string) ($row['reference'] ?? '')) !== '' ? (string) $row['reference'] : '-');
+                $sales = number_format((float) ($row['total_sales'] ?? 0), 2);
+                $pays = number_format((float) ($row['total_payments'] ?? 0), 2);
+                $bal = number_format((float) ($row['balance'] ?? 0), 2);
+                $isPay = ((float) ($row['total_payments'] ?? 0)) > 0.009;
+                $balColor = $isPay ? '#16a34a' : '#dc2626';
+                $txnBody .= "<tr>
+                    <td>{$n}</td>
+                    <td>{$dFmt}</td>
+                    <td>{$desc}</td>
+                    <td>{$ref}</td>
+                    <td style=\"text-align:right;\">{$sales}</td>
+                    <td style=\"text-align:right;\">{$pays}</td>
+                    <td style=\"text-align:right; font-weight:700; color:{$balColor};\">{$bal}</td>
+                    <td>{$gen}</td>
+                </tr>";
+            }
+            $sectionsHtml = "<table>
+  <thead>
+    <tr>
+      <th>#</th>
+      <th>Date</th>
+      <th>Description</th>
+      <th>Reference</th>
+      <th style=\"text-align:right;\">Total Sales</th>
+      <th style=\"text-align:right;\">Total Payments</th>
+      <th style=\"text-align:right;\">Balance</th>
+      <th>Generated On</th>
+    </tr>
+  </thead>
+  <tbody>{$txnBody}</tbody>
+</table>";
+        }
+
         return '<!doctype html>
 <html>
 <head>
@@ -214,10 +270,9 @@ function renderDocumentHtml(string $type, array $vars): string
 
   <div class="box">
     <div class="row">
-      <div><span class="k">Opening (before period):</span> ' . number_format($openingBalance, 2) . '</div>
-      <div><span class="k">Period invoiced:</span> ' . number_format($grandTotal, 2) . '</div>
-      <div><span class="k">Period paid:</span> ' . number_format($sumPaid, 2) . '</div>
-      <div><span class="k">Period balance:</span> ' . number_format($sumBalance, 2) . '</div>
+      <div><span class="k">Total Sales:</span> ' . number_format($grandTotal, 2) . '</div>
+      <div><span class="k">Total Payments:</span> ' . number_format($sumPaid, 2) . '</div>
+      <div><span class="k">Outstanding Balance:</span> ' . number_format($closingBalance, 2) . '</div>
     </div>
   </div>
 

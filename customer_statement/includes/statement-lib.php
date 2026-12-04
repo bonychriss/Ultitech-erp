@@ -611,11 +611,11 @@ function customer_statement_urls(array $filters, array $selectedCustomers): arra
 
     if ($filters['customer_ids'] !== []) {
         $urls['export_excel'] = $base . customer_statement_action_query($filters, $selectedCustomers, ['download' => 'excel']);
+        $urls['export_pdf'] = $base . customer_statement_action_query($filters, $selectedCustomers, ['download' => 'pdf']);
     }
 
     if ($filters['customer_ids'] !== [] && count($selectedCustomers) === 1) {
-        $urls['export_pdf'] = $base . customer_statement_action_query($filters, $selectedCustomers, ['download' => 'pdf']);
-        $msg = 'Statement period ' . $filters['date_from'] . ' to ' . $filters['date_to'] . ' � ' . (string) ($selectedCustomers[0]['company_name'] ?? '');
+        $msg = 'Statement period ' . $filters['date_from'] . ' to ' . $filters['date_to'] . ' — ' . (string) ($selectedCustomers[0]['company_name'] ?? '');
         $digits = preg_replace('/\D+/', '', (string) ($selectedCustomers[0]['phone'] ?? ''));
         if ($digits !== '') {
             $urls['whatsapp'] = 'https://wa.me/' . $digits . '?text=' . rawurlencode($msg);
@@ -684,21 +684,25 @@ function customer_statement_handle_download(array $filters): bool
     $openingBalance = (float) $statement['opening_balance'];
 
     if ($download === 'pdf' || $download === 'preview') {
-        if (count($selectedCustomers) !== 1) {
-            return false;
+        $safeName = 'Multiple_Customers';
+        if (count($selectedCustomers) === 1) {
+            $safeName = preg_replace('/[^A-Za-z0-9_.-]+/', '_', (string) ($selectedCustomers[0]['customer_code'] ?? 'customer'));
         }
         $vars = [
-            'customer' => $selectedCustomers[0],
+            'customer' => $selectedCustomers[0] ?? null,
+            'customers' => $selectedCustomers,
+            'customerLabel' => customer_statement_excel_customer_label($selectedCustomers),
             'dateFrom' => $dateFrom,
             'dateTo' => $dateTo,
             'monthly' => $monthly,
+            'transactions' => $statement['transactions'] ?? [],
             'grandTotal' => $grandTotal,
             'sumPaid' => $sumPaid,
             'sumBalance' => $sumBalance,
             'openingBalance' => $openingBalance,
+            'closingBalance' => (float) ($statement['closing_balance'] ?? ($openingBalance + $sumBalance)),
         ];
-        $custName = preg_replace('/[^A-Za-z0-9_.-]+/', '_', (string) ($selectedCustomers[0]['customer_code'] ?? 'customer'));
-        $fileName = 'Customer_Statement_' . $custName . '_' . date('Ymd_His');
+        $fileName = 'Customer_Statement_' . $safeName . '_' . date('Ymd_His');
         if ($download === 'pdf') {
             downloadDocumentPdf('customer_statement', $vars, $fileName);
         }

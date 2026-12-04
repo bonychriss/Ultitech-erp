@@ -34,7 +34,7 @@ import {
   X,
   Zap,
 } from 'lucide-react';
-import { downloadStatementExcel, fetchStatementHistory, fetchStatementInit, saveStatementHistory } from '../api/statementDesk';
+import { downloadStatementExcel, downloadStatementPdf, fetchStatementHistory, fetchStatementInit, saveStatementHistory } from '../api/statementDesk';
 
 function formatDateInput(date) {
   const year = date.getFullYear();
@@ -125,6 +125,7 @@ export default function CustomerStatementPage() {
   const [pickerSearch, setPickerSearch] = useState('');
   const [pickerPopStyle, setPickerPopStyle] = useState(null);
   const [excelDownload, setExcelDownload] = useState({ status: 'idle', message: '' });
+  const [pdfDownload, setPdfDownload] = useState({ status: 'idle', message: '' });
   const [actionsOpen, setActionsOpen] = useState(false);
   const [history, setHistory] = useState({ results: [], total: 0, page: 1, page_size: 10 });
   const [historyLoading, setHistoryLoading] = useState(true);
@@ -141,6 +142,7 @@ export default function CustomerStatementPage() {
   const pickerPopRef = useRef(null);
   const dateFromRef = useRef(null);
   const excelResetTimerRef = useRef(null);
+  const pdfResetTimerRef = useRef(null);
   const actionsRef = useRef(null);
   const actionsTriggerRef = useRef(null);
   const savedDetailsRef = useRef(null);
@@ -191,6 +193,9 @@ export default function CustomerStatementPage() {
   useEffect(() => () => {
     if (excelResetTimerRef.current) {
       window.clearTimeout(excelResetTimerRef.current);
+    }
+    if (pdfResetTimerRef.current) {
+      window.clearTimeout(pdfResetTimerRef.current);
     }
   }, []);
 
@@ -294,17 +299,7 @@ export default function CustomerStatementPage() {
   }, [customers, pickerSearch]);
 
   const canExportExcel = customerIds.length > 0;
-
-  const exportPdfUrl = useMemo(() => {
-    if (customerIds.length !== 1) return '';
-    const params = new URLSearchParams();
-    params.set('module', module);
-    params.append('customer_ids[]', String(customerIds[0]));
-    if (dateFrom) params.set('date_from', dateFrom);
-    if (dateTo) params.set('date_to', dateTo);
-    params.set('download', 'pdf');
-    return `${window.location.pathname}?${params.toString()}`;
-  }, [customerIds, dateFrom, dateTo, module]);
+  const canExportPdf = customerIds.length > 0;
 
   function toggleCustomer(id) {
     setCustomerIds((prev) => {
@@ -389,11 +384,19 @@ export default function CustomerStatementPage() {
 
   const excelBusy = excelDownload.status === 'downloading';
   const excelDone = excelDownload.status === 'success';
+  const pdfBusy = pdfDownload.status === 'downloading';
+  const pdfDone = pdfDownload.status === 'success';
 
   function getExcelButtonLabel() {
     if (excelBusy) return 'Downloading...';
     if (excelDone) return 'Downloaded';
     return 'Excel';
+  }
+
+  function getPdfButtonLabel() {
+    if (pdfBusy) return 'Downloading...';
+    if (pdfDone) return 'Downloaded';
+    return 'PDF';
   }
 
   async function handleExcelDownload(event) {
@@ -433,6 +436,48 @@ export default function CustomerStatementPage() {
       excelResetTimerRef.current = window.setTimeout(() => {
         setExcelDownload({ status: 'idle', message: '' });
         excelResetTimerRef.current = null;
+      }, 4000);
+    }
+  }
+
+  async function handlePdfDownload(event) {
+    event?.preventDefault?.();
+    if (!canExportPdf || pdfBusy) return;
+
+    if (pdfResetTimerRef.current) {
+      window.clearTimeout(pdfResetTimerRef.current);
+      pdfResetTimerRef.current = null;
+    }
+
+    setPdfDownload({ status: 'downloading', message: 'Preparing PDF file...' });
+    setError('');
+
+    try {
+      const filename = await downloadStatementPdf({
+        companyName: data?.company_name,
+        filters: {
+          customer_ids: customerIds,
+          date_from: dateFrom,
+          date_to: dateTo,
+        },
+        module,
+        statement: hasStatement ? statement : null,
+      });
+      setPdfDownload({
+        status: 'success',
+        message: `Downloaded ${filename}`,
+      });
+      pdfResetTimerRef.current = window.setTimeout(() => {
+        setPdfDownload({ status: 'idle', message: '' });
+        pdfResetTimerRef.current = null;
+      }, 2800);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'PDF download failed.';
+      setPdfDownload({ status: 'error', message });
+      setError(message);
+      pdfResetTimerRef.current = window.setTimeout(() => {
+        setPdfDownload({ status: 'idle', message: '' });
+        pdfResetTimerRef.current = null;
       }, 4000);
     }
   }
@@ -755,11 +800,23 @@ export default function CustomerStatementPage() {
               {getExcelButtonLabel()}
             </button>
           )}
-          {exportPdfUrl && (
-            <a className="stmt-actions-item" role="menuitem" href={exportPdfUrl} onClick={() => setActionsOpen(false)}>
-              <span className="stmt-actions-icon stmt-actions-icon--violet" aria-hidden="true"><FileText size={15} /></span>
-              PDF
-            </a>
+          {canExportPdf && (
+            <button
+              type="button"
+              className="stmt-actions-item"
+              role="menuitem"
+              disabled={pdfBusy}
+              aria-busy={pdfBusy}
+              onClick={(event) => {
+                setActionsOpen(false);
+                handlePdfDownload(event);
+              }}
+            >
+              <span className="stmt-actions-icon stmt-actions-icon--violet" aria-hidden="true">
+                {pdfDone ? <Check size={15} /> : <FileText size={15} />}
+              </span>
+              {getPdfButtonLabel()}
+            </button>
           )}
           {urls.whatsapp && (
             <a className="stmt-actions-item" role="menuitem" href={urls.whatsapp} target="_blank" rel="noopener noreferrer" onClick={() => setActionsOpen(false)}>
@@ -773,7 +830,7 @@ export default function CustomerStatementPage() {
               Email
             </a>
           )}
-          {!canExportExcel && !exportPdfUrl && !urls.whatsapp && !urls.mailto && (
+          {!canExportExcel && !canExportPdf && !urls.whatsapp && !urls.mailto && (
             <div className="stmt-actions-empty">Select a customer to access actions.</div>
           )}
           </div>
@@ -795,6 +852,14 @@ export default function CustomerStatementPage() {
           {excelDone && <Check size={16} aria-hidden="true" />}
           <span>{excelDownload.message}</span>
           {excelBusy && <span className="stmt-excel-live-bar" aria-hidden="true" />}
+        </div>
+      )}
+      {pdfDownload.message && pdfDownload.status !== 'error' && (
+        <div className={`stmt-excel-live stmt-excel-live--${pdfDownload.status}`} role="status" aria-live="polite">
+          {pdfBusy && <Loader2 className="stmt-excel-live-spinner" size={16} aria-hidden="true" />}
+          {pdfDone && <Check size={16} aria-hidden="true" />}
+          <span>{pdfDownload.message}</span>
+          {pdfBusy && <span className="stmt-excel-live-bar" aria-hidden="true" />}
         </div>
       )}
 
@@ -947,10 +1012,16 @@ export default function CustomerStatementPage() {
                   <button type="button" className="exp-desk-btn exp-desk-btn-secondary" onClick={() => window.print()}>
                     <FileText size={16} aria-hidden="true" /> Print Statement
                   </button>
-                  {exportPdfUrl && (
-                    <a href={exportPdfUrl} className="exp-desk-btn exp-desk-btn-primary">
-                      <Download size={16} aria-hidden="true" /> Export PDF
-                    </a>
+                  {canExportPdf && (
+                    <button
+                      type="button"
+                      className="exp-desk-btn exp-desk-btn-primary"
+                      disabled={pdfBusy}
+                      onClick={handlePdfDownload}
+                    >
+                      {pdfBusy ? <Loader2 size={16} aria-hidden="true" /> : <Download size={16} aria-hidden="true" />}
+                      {pdfBusy ? 'Downloading PDF...' : 'Export PDF'}
+                    </button>
                   )}
                 </div>
               </div>

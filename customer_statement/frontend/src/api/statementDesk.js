@@ -82,3 +82,28 @@ export async function downloadStatementExcel({ companyName, filters, module }) {
     statement: payload.statement,
   });
 }
+
+export async function downloadStatementPdf({ companyName, filters, module, statement }) {
+  if (!filters?.customer_ids?.length) {
+    throw new Error('Select at least one customer before downloading PDF.');
+  }
+
+  let payloadStatement = statement;
+  let resolvedCompany = companyName;
+  if (!payloadStatement?.selected_customers?.length) {
+    const params = buildStatementQuery(filters, module);
+    const payload = await fetchStatementInit(params);
+    payloadStatement = payload.statement;
+    resolvedCompany = payload.company_name || companyName;
+  }
+
+  if (!payloadStatement?.selected_customers?.length) {
+    throw new Error('No statement data found for the selected filters.');
+  }
+
+  const { exportStatementPdf } = await import('./statementPdfExport');
+  return exportStatementPdf({
+    companyName: resolvedCompany || 'Company',
+    statement: payloadStatement,
+  });
+}

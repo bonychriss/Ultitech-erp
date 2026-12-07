@@ -18,7 +18,7 @@ if (!isset($pdo) || !($pdo instanceof PDO)) {
     die("Database connection failed. checks includes/config.php");
 }
 
-require_once __DIR__ . '/functions.php';
+require_once __DIR__ . '/includes/functions.php';
 
 // Per-company tenant DB (Roadmaster must not share Ultimate's DATA_DB for stock/uploads)
 if (function_exists('stock_company_pdo')) {

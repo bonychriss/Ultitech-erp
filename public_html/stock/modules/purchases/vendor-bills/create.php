@@ -1,7 +1,7 @@
 <?php
 require_once __DIR__ . '/../../../config/database.php';
 require_once __DIR__ . '/../../../config/functions.php';
-require_once __DIR__ . '/functions.php';
+require_once __DIR__ . '/includes/functions.php';
 requireLogin();
 
 header('Cache-Control: no-cache, no-store, must-revalidate');
@@ -259,7 +259,7 @@ if (!empty($form['lines'])) {
 $stockItemsJson = json_encode(array_map(static function (array $item): array {
     return [
         'id' => (int) $item['id'],
-        'label' => trim((string) (($item['sku'] ?? '') !== '' ? $item['sku'] . ' ù ' : '') . ($item['name'] ?? '')),
+        'label' => trim((string) (($item['sku'] ?? '') !== '' ? $item['sku'] . ' ÔøΩ ' : '') . ($item['name'] ?? '')),
         'name' => (string) ($item['name'] ?? ''),
     ];
 }, $stockItems), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP);
@@ -353,7 +353,7 @@ include __DIR__ . '/../../../includes/header.php';
                                 $poLabel = (string) ($po['po_number'] ?? ('PO #' . $po['id']));
                                 $poSupplier = (string) ($po['supplier_name'] ?? '');
                                 $poTotal = isset($po['total_amount']) && $po['total_amount'] !== null
-                                    ? ' ù ' . number_format((float) $po['total_amount'], 2)
+                                    ? ' ÔøΩ ' . number_format((float) $po['total_amount'], 2)
                                     : '';
                                 ?>
                                 <option value="<?= (int) $po['id'] ?>"
@@ -433,12 +433,12 @@ include __DIR__ . '/../../../includes/header.php';
                             <tr class="vb-line-row border-b border-slate-100" data-line-index="<?= (int) $i ?>">
                                 <td class="px-2 py-2 align-top">
                                     <select name="lines[<?= (int) $i ?>][stock_item_id]" class="vb-stock-item w-full px-2 py-1.5 border border-slate-200 rounded text-sm bg-white">
-                                        <option value="">ù None ù</option>
+                                        <option value="">ÔøΩ None ÔøΩ</option>
                                         <?php foreach ($stockItems as $item): ?>
                                             <option value="<?= (int) $item['id'] ?>"
                                                 data-name="<?= htmlspecialchars((string) $item['name'], ENT_QUOTES, 'UTF-8') ?>"
                                                 <?= (string) ($line['stock_item_id'] ?? '') === (string) $item['id'] ? 'selected' : '' ?>>
-                                                <?= htmlspecialchars(trim((string) (($item['sku'] ?? '') !== '' ? $item['sku'] . ' ù ' : '') . ($item['name'] ?? ''))) ?>
+                                                <?= htmlspecialchars(trim((string) (($item['sku'] ?? '') !== '' ? $item['sku'] . ' ÔøΩ ' : '') . ($item['name'] ?? ''))) ?>
                                             </option>
                                         <?php endforeach; ?>
                                     </select>
@@ -518,7 +518,7 @@ include __DIR__ . '/../../../includes/header.php';
     <tr class="vb-line-row border-b border-slate-100" data-line-index="__INDEX__">
         <td class="px-2 py-2 align-top">
             <select name="lines[__INDEX__][stock_item_id]" class="vb-stock-item w-full px-2 py-1.5 border border-slate-200 rounded text-sm bg-white">
-                <option value="">ù None ù</option>
+                <option value="">ÔøΩ None ÔøΩ</option>
             </select>
         </td>
         <td class="px-2 py-2 align-top">

@@ -2,7 +2,7 @@
 
 require_once __DIR__ . '/../../../includes/config.php';
 require_once __DIR__ . '/../../../includes/functions.php';
-require_once __DIR__ . '/../functions.php';
+require_once __DIR__ . '/../includes/functions.php';
 require_once __DIR__ . '/../orders/includes/order-edit-lib.php';
 
 if (session_status() === PHP_SESSION_NONE) {

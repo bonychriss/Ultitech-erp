@@ -86,7 +86,7 @@ $__adminHeaderIsEmpty = !$__adminHeaderShowHeading && !$__adminHeaderCenter && !
 <div class="d-flex w-100 min-vh-100 layout-main-wrapper">
     <?php 
     if (!isset($_GET['print'])) {
-        include_once __DIR__ . '/../sidebar.php'; 
+        include_once __DIR__ . '/../includes/sidebar.php'; 
     }
     ?>
     <div class="flex-grow-1 d-flex flex-column" style="min-width: 0;">

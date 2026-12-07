@@ -8,7 +8,7 @@ function dashboardDeskBootstrap(): void
     if (!$booted) {
         require_once dirname(__DIR__, 3) . '/includes/config.php';
         require_once dirname(__DIR__, 3) . '/includes/functions.php';
-        require_once dirname(__DIR__) . '/functions.php';
+        require_once dirname(__DIR__) . '/includes/functions.php';
         $booted = true;
     }
 }

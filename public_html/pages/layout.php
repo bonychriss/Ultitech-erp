@@ -61,7 +61,7 @@ function startLayout($title = 'Admin Panel', $active_module_override = null) {
     <?php
     // Include the Sidebar
     // We use include logic. sidebar.php expects $active_module to be defined in current scope if we want to force it.
-    include dirname(__DIR__) . '/sidebar.php'; 
+    include dirname(__DIR__) . '/includes/sidebar.php'; 
     ?>
 
     <!-- Main Content Wrapper -->

@@ -24,7 +24,7 @@ $isCli = PHP_SAPI === 'cli';
 
 require_once __DIR__ . '/../../../includes/config.php';
 require_once __DIR__ . '/../../../includes/functions.php';
-require_once __DIR__ . '/../functions.php';
+require_once __DIR__ . '/../includes/functions.php';
 
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
@@ -325,7 +325,7 @@ header('Content-Type: text/html; charset=utf-8');
                             <?php if ($u['new_due_date'] !== null): ?>
                                 <?= htmlspecialchars((string) $u['old_due_date'], ENT_QUOTES, 'UTF-8') ?> ? <?= htmlspecialchars((string) $u['new_due_date'], ENT_QUOTES, 'UTF-8') ?>
                             <?php else: ?>
-                                ù
+                                ÔøΩ
                             <?php endif; ?>
                         </td>
                     </tr>

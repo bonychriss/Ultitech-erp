@@ -16,7 +16,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
     exit;
 }
 
-$configPath = dirname(__DIR__) . '/config.php';
+$configPath = dirname(__DIR__) . '/includes/config.php';
 if (!is_file($configPath)) {
     http_response_code(500);
     header('Content-Type: application/json');

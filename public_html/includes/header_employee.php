@@ -225,7 +225,7 @@ body.dashboard .field-line {
     <?php 
     $hideSidebar = !empty($hideSidebar ?? false);
     if (!$hideSidebar && !isset($_GET['print'])) {
-        $sidebarPath = __DIR__ . '/../sidebar.php';
+        $sidebarPath = __DIR__ . '/../includes/sidebar.php';
         if (file_exists($sidebarPath)) {
             include_once $sidebarPath;
         } else {

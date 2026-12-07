@@ -1,7 +1,7 @@
 <?php
 require_once __DIR__ . '/../../../config/database.php';
 require_once __DIR__ . '/../../../config/functions.php';
-require_once __DIR__ . '/functions.php';
+require_once __DIR__ . '/includes/functions.php';
 requireLogin();
 
 header('Cache-Control: no-cache, no-store, must-revalidate');
@@ -171,10 +171,10 @@ $formatLabel = static function (string $value): string {
 
 $formatDate = static function ($date): string {
     if (!$date || !trim((string) $date)) {
-        return 'ù';
+        return 'ÔøΩ';
     }
     $ts = strtotime((string) $date);
-    return $ts ? date('M j, Y', $ts) : 'ù';
+    return $ts ? date('M j, Y', $ts) : 'ÔøΩ';
 };
 
 $formatMoney = static function ($amount, ?string $billCurrency = null) use ($currencySymbol): string {
@@ -332,7 +332,7 @@ include __DIR__ . '/../../../includes/header.php';
         <div class="px-6 sm:px-8 mt-6 flex items-center justify-between gap-3">
             <p class="text-sm text-slate-600">
                 Showing <?= $totalRows === 0 ? 0 : (($page - 1) * $perPage + 1) ?>
-               ù<?= min($page * $perPage, $totalRows) ?> of <?= number_format($totalRows) ?> bill<?= $totalRows === 1 ? '' : 's' ?>
+               ÔøΩ<?= min($page * $perPage, $totalRows) ?> of <?= number_format($totalRows) ?> bill<?= $totalRows === 1 ? '' : 's' ?>
             </p>
             <?php if ($totalPages > 1): ?>
                 <div class="flex items-center gap-1 text-sm">
@@ -391,13 +391,13 @@ include __DIR__ . '/../../../includes/header.php';
                                 ?>
                                 <tr class="vb-row text-sm">
                                     <td class="px-4 py-3 font-medium text-indigo-700 whitespace-nowrap">
-                                        <?= htmlspecialchars((string) ($bill['bill_number'] ?? 'ù')) ?>
+                                        <?= htmlspecialchars((string) ($bill['bill_number'] ?? 'ÔøΩ')) ?>
                                     </td>
                                     <td class="px-4 py-3 max-w-[140px] truncate" title="<?= htmlspecialchars((string) ($bill['supplier_name'] ?? '')) ?>">
-                                        <?= htmlspecialchars((string) ($bill['supplier_name'] ?? 'ù')) ?>
+                                        <?= htmlspecialchars((string) ($bill['supplier_name'] ?? 'ÔøΩ')) ?>
                                     </td>
                                     <td class="px-4 py-3 text-slate-600 whitespace-nowrap">
-                                        <?= htmlspecialchars((string) ($bill['supplier_invoice_number'] ?? 'ù')) ?>
+                                        <?= htmlspecialchars((string) ($bill['supplier_invoice_number'] ?? 'ÔøΩ')) ?>
                                     </td>
                                     <td class="px-4 py-3 text-slate-600 whitespace-nowrap">
                                         <?php if (!empty($bill['po_number'])): ?>
@@ -406,7 +406,7 @@ include __DIR__ . '/../../../includes/header.php';
                                                 <?= htmlspecialchars((string) $bill['po_number']) ?>
                                             </a>
                                         <?php else: ?>
-                                            ù
+                                            ÔøΩ
                                         <?php endif; ?>
                                     </td>
                                     <td class="px-4 py-3 text-slate-600 whitespace-nowrap"><?= htmlspecialchars($formatDate($bill['bill_date'] ?? '')) ?></td>

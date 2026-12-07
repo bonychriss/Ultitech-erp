@@ -1,5 +1,5 @@
 <?php
-require_once dirname(__DIR__) . '/functions.php';
+require_once dirname(__DIR__) . '/includes/functions.php';
 requireLogin();
 
 $id = isset($_GET['id']) ? (int)$_GET['id'] : 0;

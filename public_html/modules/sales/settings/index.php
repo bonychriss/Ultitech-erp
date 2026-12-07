@@ -1,8 +1,8 @@
-﻿<?php
+<?php
 
 require_once __DIR__ . '/../../../includes/config.php';
 require_once __DIR__ . '/../../../includes/functions.php';
-require_once __DIR__ . '/../functions.php';
+require_once __DIR__ . '/../includes/functions.php';
 
 // Legacy direct URL → sales.php short desk (Laravel Blade shell).
 $method = strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'));

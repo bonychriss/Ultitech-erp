@@ -6,6 +6,12 @@ AddHandler x-httpd-php82 .php
 
 RewriteEngine On
 
+# Static files moved into /web-static
+RewriteRule ^favicon\.ico$ web-static/favicon.ico [L]
+RewriteRule ^robots\.txt$ web-static/robots.txt [L]
+RewriteRule ^security\.txt$ web-static/security.txt [L]
+RewriteRule ^sitemap\.xml$ web-static/sitemap.xml [L]
+
 # Pass Bearer tokens through to PHP (required for UltiTech Accounting API proxy)
 RewriteCond %{HTTP:Authorization} .
 RewriteRule ^ - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]

@@ -1,6 +1,6 @@
 <?php
 /**
- * Transaction Ledger  shared backend helpers for React API + shell.
+ * Transaction Ledger ï¿½ shared backend helpers for React API + shell.
  */
 declare(strict_types=1);
 
@@ -50,7 +50,7 @@ function tlDeskPublicUrl(string $relativePath): string
 
 function tlPreserveQueryKeys(array $base = []): array
 {
-    // Only allowlisted desk params  never copy action/page/per_page from API $_GET.
+    // Only allowlisted desk params ï¿½ never copy action/page/per_page from API $_GET.
     $out = [];
     foreach (['module', 'company_slug'] as $key) {
         if (!empty($base[$key])) {
@@ -262,7 +262,7 @@ function tlPeriodLabel($filtersOrQ): string
         $bits[] = 'Search: "' . $filters['q'] . '"';
     }
 
-    return $bits === [] ? 'All transactions' : implode('  ', $bits);
+    return $bits === [] ? 'All transactions' : implode(' ï¿½ ', $bits);
 }
 
 /**
@@ -405,7 +405,7 @@ function tlBuildInsights(array $stats, string $searchQ): array
             $highlights[] = number_format($transferCount) . ' internal transfer' . ($transferCount === 1 ? '' : 's') . ' recorded.';
         }
     } elseif ($searchQ !== '') {
-        $suggestions[] = 'No entries match ' . $searchQ . '. Try another keyword or clear the search.';
+        $suggestions[] = 'No entries match ï¿½' . $searchQ . 'ï¿½. Try another keyword or clear the search.';
     } else {
         $suggestions[] = 'No transactions recorded yet. Post a transfer or record a payment to build your ledger.';
     }
@@ -638,7 +638,7 @@ function tlAiHelpersBootstrap(): void
         require_once $helpers;
     }
     // balances_ai_is_connected lives in balances/functions.php (loaded via module bootstrap).
-    $balancesFunctions = dirname(__DIR__) . '/functions.php';
+    $balancesFunctions = dirname(__DIR__) . '/includes/functions.php';
     if (is_file($balancesFunctions)) {
         require_once $balancesFunctions;
     }

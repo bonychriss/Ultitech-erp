@@ -9,7 +9,7 @@ error_reporting(E_ALL);
 try {
     require_once __DIR__ . '/../../../includes/config.php';
     require_once __DIR__ . '/../../../includes/functions.php';
-    require_once __DIR__ . '/../functions.php';
+    require_once __DIR__ . '/../includes/functions.php';
 } catch (Throwable $e) {
     if (function_exists('balances_render_error_page')) {
         balances_render_error_page(

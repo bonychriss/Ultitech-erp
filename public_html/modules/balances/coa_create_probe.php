@@ -38,4 +38,4 @@ $main = __DIR__ . '/coa_create.php';
 $src = is_file($main) ? (string) file_get_contents($main, false, null, 0, 12000) : '';
 echo 'coa_create file: ' . (is_file($main) ? 'yes' : 'no') . "\n";
 echo 'build marker: ' . (strpos($src, 'BALANCES_COA_CREATE_BUILD') !== false ? 'NEW' : 'OLD') . "\n";
-echo 'balances_resolve_pdo: ' . (strpos((string) @file_get_contents(__DIR__ . '/functions.php', false, null, 0, 8000), 'balances_connection_has_financial_accounts') !== false ? 'NEW' : 'OLD') . "\n";
+echo 'balances_resolve_pdo: ' . (strpos((string) @file_get_contents(__DIR__ . '/includes/functions.php', false, null, 0, 8000), 'balances_connection_has_financial_accounts') !== false ? 'NEW' : 'OLD') . "\n";

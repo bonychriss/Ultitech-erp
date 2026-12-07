@@ -1,0 +1,5 @@
+﻿# Ultitech ERP: only the web root belongs in this repository
+/*
+!/public_html/
+!/.gitignore
+!/README.md

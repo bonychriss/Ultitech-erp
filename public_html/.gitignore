@@ -1,0 +1,129 @@
+﻿# Ignore environment overrides and sensitive files
+includes/env.php
+includes/env.prod.php
+includes/env.local.php
+env.php
+env.local.php
+env.production.php
+env.production.backup.php
+env.old.php
+config_mail.php
+mail-bridges/ultimate/config.php
+mail-bridges/roadmaster/config.php
+erp_deployment_package/env.php
+erp_deployment_package/includes/env.php
+.vscode/settings.json
+.vscode/sftp.json
+scripts/deploy.config.php
+scripts/ftp-deploy.local.cmd
+scripts/ftp-password.txt
+*.sql
+scripts/deploy/roadmaster-enerpize-bundle/
+
+# User uploads and generated assets
+assets/uploads/
+assets/signatures/
+uploads/
+signatures/
+storage/
+backups/
+tmp/
+logs/
+
+# Dependencies (reinstall with composer/npm on deploy)
+node_modules/
+vendor/
+
+# Local env files
+.env
+.env.local
+.env.production
+.env.*.local
+
+# Archives and large media (keep out of git â€” use releases or external storage)
+*.zip
+*.7z
+*.rar
+vid tutorials/
+wallpapers/
+
+.DS_Store
+Thumbs.db
+*.log
+.idea/
+.qodo/
+
+# Auto-sync runtime (local watcher state)
+.cursor/auto-sync.log
+.cursor/auto-sync-watcher.lock
+.cursor/auto-sync-pending.txt
+
+# Build caches (keep dist/ for deployed frontends)
+.cache/
+.parcel-cache/
+.turbo/
+*.tsbuildinfo
+
+# Native client wrappers (Electron / Capacitor build output)
+client-apps/desktop/dist/
+client-apps/desktop/dist-build/
+client-apps/desktop/assets/logo-options/
+client-apps/android/android/app/build/
+client-apps/android/android/.gradle/
+client-apps/android/android/build/
+client-apps/android/.capacitor/
+client-apps/android/android/local.properties
+client-apps/android/android/.idea/
+
+# Electron unpacked/local builds (too large for GitHub)
+client-apps/desktop/dist-build-new/
+client-apps/desktop/updates/*.exe
+client-apps/desktop/updates/*.exe.blockmap
+
+# Desktop Electron builds (too large for GitHub)
+cloud_erp/client-apps/desktop/dist/
+cloud_erp/client-apps/desktop/dist-build/
+cloud_erp/client-apps/desktop/dist-build-new/
+cloud_erp/client-apps/desktop/updates/*.exe
+cloud_erp/client-apps/desktop/updates/*.exe.blockmap
+
+
+# Local-only folders
+private/
+tmp/
+logs/
+_live_pv_check/
+
+sales rdm/_probe_rm_creds.php
+sales rdm/_test_live_rm_db.php
+scripts/maintenance/bypass_login.php
+scripts/maintenance/reset_admin_password.php
+scripts/maintenance/reset_company_admin.php
+scripts/maintenance/repair_admin_password.php
+scripts/maintenance/force_reset_admin.php
+scripts/maintenance/update_env.php
+scripts/maintenance/update_live_db.php
+scripts/maintenance/db_dump.php
+
+# Non-app clutter (keep local, do not publish)
+/[0-9]/
+/3D/
+/3d design/
+/aceAI/
+/Installing Documents/
+/REVENUE MODULE images/
+/background images/
+/BALANCES/
+/Sidebar/
+/_backups/
+/king/
+/ommy/
+/remix/
+/sales_update_pkg/
+/upload_pkg/
+/erp_deployment_package/
+/stock_legacy_backup/
+/cloud_erp/
+/voice manuals/
+/New folder/
+/sales rdm/*.xlsx

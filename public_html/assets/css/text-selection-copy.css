@@ -1,0 +1,114 @@
+.erp-selection-menu {
+  position: fixed;
+  z-index: 2147483000;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  opacity: 0;
+  transform: translateY(4px) scale(0.96);
+  pointer-events: none;
+  transition: opacity 0.14s ease, transform 0.14s ease;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  filter: drop-shadow(0 6px 16px rgba(0, 0, 0, 0.28));
+}
+
+.erp-selection-menu[hidden] {
+  display: none !important;
+}
+
+.erp-selection-menu.is-visible {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  pointer-events: auto;
+}
+
+.erp-selection-menu.is-below .erp-selection-menu__arrow {
+  order: -1;
+  transform: rotate(180deg);
+  margin: 0 0 -1px;
+}
+
+.erp-selection-menu__bubble {
+  display: inline-flex;
+  align-items: stretch;
+  background: #2a2a2a;
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.erp-selection-menu__action {
+  appearance: none;
+  border: 0;
+  margin: 0;
+  background: transparent;
+  color: #fff;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Poppins', sans-serif;
+  font-size: 15px;
+  font-weight: 400;
+  line-height: 1;
+  padding: 10px 16px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.erp-selection-menu__action:hover,
+.erp-selection-menu__action:focus-visible {
+  background: rgba(255, 255, 255, 0.1);
+  outline: none;
+}
+
+.erp-selection-menu__action:active {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.erp-selection-menu__action:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.erp-selection-menu__divider {
+  width: 1px;
+  align-self: stretch;
+  background: rgba(255, 255, 255, 0.22);
+  margin: 8px 0;
+  flex-shrink: 0;
+}
+
+.erp-selection-menu__arrow {
+  width: 0;
+  height: 0;
+  border-left: 8px solid transparent;
+  border-right: 8px solid transparent;
+  border-top: 8px solid #2a2a2a;
+  margin-top: -1px;
+}
+
+.erp-selection-copy-toast {
+  position: fixed;
+  top: 16px;
+  right: 16px;
+  z-index: 2147483001;
+  max-width: min(280px, calc(100vw - 32px));
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: #2a2a2a;
+  color: #fff;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Poppins', sans-serif;
+  font-size: 13px;
+  font-weight: 500;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.28);
+  opacity: 0;
+  transform: translateY(-6px);
+  transition: opacity 0.18s ease, transform 0.18s ease;
+  pointer-events: none;
+}
+
+.erp-selection-copy-toast.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.erp-selection-copy-toast.is-err {
+  background: #a82229;
+}

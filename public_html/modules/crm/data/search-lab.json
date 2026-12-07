@@ -1,0 +1,15 @@
+{
+    "provider": "instagram",
+    "host": "instagram-scraper21.p.rapidapi.com",
+    "limit": 50,
+    "lat": 37.381315,
+    "lng": -122.046148,
+    "language": "en",
+    "region": "us",
+    "mode": "manual",
+    "key": "3896e399f6mshab94456ef9ab27bp110425jsn867e2817f34e",
+    "autoSave": false,
+    "sendMode": "manual",
+    "hashtags": "#ultimate general trading\n",
+    "intervalMinutes": 2
+}

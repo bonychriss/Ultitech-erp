@@ -1,0 +1,213 @@
+/**
+ * Compact theme toggle — knob is sun (light) / moon (dark).
+ */
+
+.theme-toggle-btn.theme-toggle-glass {
+    --tt-w: 42px;
+    --tt-h: 22px;
+    --tt-bubble: 18px;
+    --tt-pad: 2px;
+    --tt-ease: cubic-bezier(0.4, 0, 0.2, 1);
+    background: transparent !important;
+    border: 0 !important;
+    color: inherit !important;
+    width: var(--tt-w) !important;
+    height: var(--tt-h) !important;
+    min-width: var(--tt-w) !important;
+    min-height: var(--tt-h) !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    border-radius: 999px !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    vertical-align: middle;
+    cursor: pointer;
+    transform: none !important;
+    box-shadow: none !important;
+    flex: 0 0 auto;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.theme-toggle-btn.theme-toggle-glass:hover,
+.theme-toggle-btn.theme-toggle-glass:focus-visible {
+    background: transparent !important;
+    transform: none !important;
+    outline: none;
+}
+
+.theme-toggle-btn.theme-toggle-glass:focus-visible .theme-toggle-glass__track {
+    box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.35);
+}
+
+.theme-toggle-glass__track {
+    position: relative;
+    width: var(--tt-w);
+    height: var(--tt-h);
+    border-radius: 999px;
+    display: block;
+    overflow: hidden;
+    background: #e2e8f0;
+    border: 1px solid #cbd5e1;
+    box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.06);
+    transition: background 0.25s ease, border-color 0.25s ease;
+}
+
+.theme-toggle-btn.theme-toggle-glass:hover .theme-toggle-glass__track {
+    border-color: #94a3b8;
+}
+
+/* Icons live on the sliding knob */
+.theme-toggle-glass__icon {
+    position: absolute !important;
+    top: 50% !important;
+    left: 50% !important;
+    width: 12px !important;
+    height: 12px !important;
+    min-width: 0 !important;
+    margin: 0 !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    font-size: 11px !important;
+    line-height: 1 !important;
+    z-index: 3;
+    pointer-events: none;
+    transform: translate(-50%, -50%);
+    transition: opacity 0.2s ease, color 0.2s ease;
+}
+
+.theme-toggle-glass__icon--sun {
+    color: #f59e0b !important;
+    opacity: 1 !important;
+}
+
+.theme-toggle-glass__icon--moon {
+    color: #94a3b8 !important;
+    opacity: 0 !important;
+}
+
+.theme-toggle-glass__label {
+    display: none !important;
+}
+
+/* Transparent track knob — icons are the visible control */
+.theme-toggle-glass__bubble {
+    position: absolute;
+    top: 50%;
+    left: var(--tt-pad);
+    width: var(--tt-bubble);
+    height: var(--tt-bubble);
+    margin-top: calc(var(--tt-bubble) / -2);
+    border-radius: 50%;
+    z-index: 2;
+    pointer-events: none;
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+    transition: left 0.25s var(--tt-ease);
+}
+
+.theme-toggle-glass__bubble::before,
+.theme-toggle-glass__bubble::after {
+    display: none !important;
+    content: none !important;
+}
+
+/* Keep icons centered on the moving knob */
+.theme-toggle-glass__icon--sun,
+.theme-toggle-glass__icon--moon {
+    left: calc(var(--tt-pad) + (var(--tt-bubble) / 2)) !important;
+    font-size: 13px !important;
+    width: 14px !important;
+    height: 14px !important;
+    transition:
+        left 0.25s var(--tt-ease),
+        opacity 0.2s ease,
+        color 0.2s ease;
+}
+
+.theme-toggle-btn.theme-toggle-glass.is-pressing .theme-toggle-glass__bubble {
+    box-shadow: none;
+}
+
+.theme-toggle-btn.theme-toggle-glass.is-animating .theme-toggle-glass__bubble,
+.theme-toggle-btn.theme-toggle-glass.is-animating .theme-toggle-glass__icon--sun,
+.theme-toggle-btn.theme-toggle-glass.is-animating .theme-toggle-glass__icon--moon {
+    transition-duration: 0.25s;
+}
+
+/* Dark mode */
+html[data-theme="dark"] .theme-toggle-glass__track {
+    background: #334155;
+    border-color: #475569;
+    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.25);
+}
+
+html[data-theme="dark"] .theme-toggle-glass__bubble {
+    left: calc(100% - var(--tt-bubble) - var(--tt-pad));
+    background: transparent;
+    box-shadow: none;
+}
+
+html[data-theme="dark"] .theme-toggle-glass__icon--sun,
+html[data-theme="dark"] .theme-toggle-glass__icon--moon {
+    left: calc(100% - var(--tt-pad) - (var(--tt-bubble) / 2)) !important;
+}
+
+html[data-theme="dark"] .theme-toggle-glass__icon--sun {
+    opacity: 0 !important;
+}
+
+html[data-theme="dark"] .theme-toggle-glass__icon--moon {
+    opacity: 1 !important;
+    color: #e2e8f0 !important;
+}
+
+.header-actions-tray .theme-toggle-btn.theme-toggle-glass {
+    align-self: center;
+}
+
+#native-sidebar .sidebar-theme-toggle.theme-toggle-glass,
+#native-sidebar .theme-toggle-glass {
+    width: auto !important;
+    min-width: 0 !important;
+    height: auto !important;
+    min-height: 0 !important;
+    margin: 0.35rem 0.85rem !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 0.55rem !important;
+    padding: 0.35rem 0 !important;
+}
+
+#native-sidebar .theme-toggle-glass .sidebar-text {
+    font-size: 0.875rem;
+    font-weight: 600;
+}
+
+body.sidebar-collapsed #native-sidebar .theme-toggle-glass {
+    margin-left: auto !important;
+    margin-right: auto !important;
+    justify-content: center !important;
+}
+
+body.sidebar-collapsed #native-sidebar .theme-toggle-glass .sidebar-text {
+    display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .theme-toggle-glass__bubble,
+    .theme-toggle-glass__icon,
+    .theme-toggle-glass__icon--sun,
+    .theme-toggle-glass__icon--moon,
+    .theme-toggle-glass__track {
+        transition-duration: 0.01ms !important;
+    }
+}
+
+@media print {
+    .theme-toggle-btn.theme-toggle-glass {
+        display: none !important;
+    }
+}

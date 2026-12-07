@@ -1,0 +1,1352 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import {
+  HiOutlineArrowLeft,
+  HiOutlinePlus,
+  HiOutlineTrash,
+  HiOutlineCube,
+  HiOutlineExclamationCircle,
+  HiOutlineBookOpen,
+  HiOutlineCloudArrowUp,
+  HiOutlineDocument,
+  HiOutlineXMark,
+} from 'react-icons/hi2';
+import './purchase-edit.css';
+
+const newRowId = () => 'r-' + Date.now() + '-' + Math.random().toString(36).slice(2, 9);
+
+const emptyItem = () => ({ id: newRowId(), product_id: '', quantity: 1, unit_price: 0, base_price: 0 });
+
+function productUnitBase(product) {
+  if (!product) return 0;
+  return Number(product.buying_price ?? product.unit_price) || 0;
+}
+
+function productImageSrc(product, rowProductId, baseUrl, placeholder) {
+  if (product?.image_url) return product.image_url;
+  if (product?.main_image) {
+    const imageProductId = product.image_product_id || product.linked_product_id || rowProductId;
+    return `${baseUrl}uploads/products/${imageProductId}/medium/${product.main_image}`;
+  }
+  return placeholder || '';
+}
+
+function PeImageThumb({ src, placeholder = '', className = '', iconSize = 16 }) {
+  const [displaySrc, setDisplaySrc] = useState(src || '');
+  const [loaded, setLoaded] = useState(false);
+  const imgRef = useRef(null);
+
+  useEffect(() => {
+    setDisplaySrc(src || '');
+    setLoaded(false);
+  }, [src]);
+
+  useEffect(() => {
+    const img = imgRef.current;
+    if (!displaySrc || !img) return;
+    if (img.complete && img.naturalWidth > 0) {
+      setLoaded(true);
+    }
+  }, [displaySrc]);
+
+  if (!displaySrc) {
+    return (
+      <div className={`${className} is-empty`.trim()} aria-hidden="true">
+        <HiOutlineCube style={{ width: iconSize, height: iconSize }} />
+      </div>
+    );
+  }
+
+  return (
+    <div
+      className={`${className}${loaded ? ' is-loaded' : ' is-loading'}`.trim()}
+      aria-busy={!loaded}
+      aria-hidden="true"
+    >
+      {!loaded && <span className="pe-thumb-skeleton" />}
+      <img
+        ref={imgRef}
+        key={displaySrc}
+        src={displaySrc}
+        alt=""
+        loading="lazy"
+        decoding="async"
+        className={loaded ? 'is-visible' : ''}
+        onLoad={() => setLoaded(true)}
+        onError={() => {
+          if (placeholder && displaySrc !== placeholder) {
+            setDisplaySrc(placeholder);
+            setLoaded(false);
+          } else {
+            setDisplaySrc('');
+            setLoaded(false);
+          }
+        }}
+      />
+    </div>
+  );
+}
+
+function LineProductThumb({ src, placeholder }) {
+  return (
+    <PeImageThumb
+      src={src}
+      placeholder={placeholder}
+      className="pe-items-col pe-items-col--img pe-item-thumb"
+      iconSize={16}
+    />
+  );
+}
+
+function currencyFlagUrl(meta) {
+  const flagUrl = String(meta?.flag_url || '').trim();
+  if (flagUrl) return flagUrl;
+  const country = String(meta?.flag || '').trim().toLowerCase();
+  if (country) return `https://flagcdn.com/w40/${country}.png`;
+  return (
+    'data:image/svg+xml,' +
+    encodeURIComponent(
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">'
+        + '<circle cx="12" cy="12" r="10" fill="#e2e8f0"/>'
+        + '<path d="M8 12h8M12 8v8" stroke="#64748b" stroke-width="1.5" stroke-linecap="round"/>'
+        + '</svg>',
+    )
+  );
+}
+
+function mapLinesToItems(lines, rateNum) {
+  const rate = Number(rateNum) > 0 ? Number(rateNum) : 1;
+  const merged = {};
+  (lines || []).forEach((line) => {
+    const pid = String(line.product_id || '');
+    if (!pid) return;
+    const qty = Number(line.quantity) || 0;
+    const base = Number(line.unit_price) || 0;
+    if (!merged[pid]) merged[pid] = { product_id: pid, quantity: 0, base_price: base };
+    merged[pid].quantity += qty > 0 ? qty : 1;
+    if (!merged[pid].base_price && base > 0) merged[pid].base_price = base;
+  });
+  const rows = Object.values(merged);
+  if (!rows.length) return null;
+  return rows.map((it) => ({
+    id: newRowId(),
+    product_id: String(it.product_id),
+    quantity: Number(it.quantity) || 1,
+    base_price: Number(it.base_price) || 0,
+    unit_price: Number(((Number(it.base_price) || 0) * rate).toFixed(2)),
+  }));
+}
+
+function makeItemFromBase(productId, quantity, basePrice, rateNum) {
+  const rate = Number(rateNum) > 0 ? Number(rateNum) : 1;
+  const base = Number(basePrice) || 0;
+  return {
+    id: newRowId(),
+    product_id: String(productId || ''),
+    quantity: Number(quantity) || 1,
+    base_price: base,
+    unit_price: Number((base * rate).toFixed(2)),
+  };
+}
+
+const CATALOGUE_ITEMS_KEY = 'purchase_catalogue_items';
+const CATALOGUE_SELECTION_DRAFT_KEY = 'purchase_catalogue_items_draft';
+const formDraftKey = () =>
+  `purchase_create_form_draft:${typeof window !== 'undefined' ? window.location.pathname : ''}`;
+
+function readFormDraft() {
+  try {
+    const raw = localStorage.getItem(formDraftKey());
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeFormDraft(draft) {
+  try {
+    localStorage.setItem(formDraftKey(), JSON.stringify(draft));
+  } catch {
+    // ignore
+  }
+}
+
+function clearFormDraft() {
+  try {
+    localStorage.removeItem(formDraftKey());
+  } catch {
+    // ignore
+  }
+}
+
+function catalogueProductIdFor(products, stockItemId) {
+  const p = products.find((x) => String(x.id) === String(stockItemId));
+  return Number(p?.linked_product_id) || 0;
+}
+
+function stockItemForCatalogueProduct(products, catalogueProductId) {
+  const key = String(catalogueProductId);
+  return (
+    products.find((x) => x.linked_product_id != null && String(x.linked_product_id) === key)
+    || products.find((x) => String(x.id) === key)
+    || null
+  );
+}
+
+function catalogueSelectionFromItems(products, items) {
+  const byPid = new Map();
+  (items || []).forEach((row) => {
+    const pid = catalogueProductIdFor(products, row.product_id);
+    if (pid > 0) byPid.set(pid, (byPid.get(pid) || 0) + Math.max(1, Number(row.quantity) || 1));
+  });
+  return [...byPid.entries()].map(([product_id, quantity]) => ({ product_id, quantity }));
+}
+
+function catalogueUrlWithSelected(baseUrl, selection) {
+  if (!baseUrl) return baseUrl;
+  const ids = selection.map((s) => s.product_id).filter((id) => id > 0);
+  if (!ids.length) return baseUrl;
+  try {
+    const url = new URL(baseUrl, window.location.origin);
+    url.searchParams.set('selected', ids.join(','));
+    return `${url.pathname}${url.search}${url.hash}`;
+  } catch {
+    return baseUrl;
+  }
+}
+
+function productOptionLabel(product) {
+  if (!product) return '';
+  const name = String(product.name || '').trim();
+  const code = String(product.product_code || product.sku || '').trim();
+  if (name && code) return `${name} (${code})`;
+  return name || code || `Product #${product.id}`;
+}
+
+function ProductSearchSelect({
+  products,
+  value,
+  onChange,
+  name = 'product_id[]',
+  required = false,
+  placeholder = 'Search product by name or code...',
+  ariaLabel = 'Product',
+  baseUrl = '',
+  imagePlaceholder = '',
+}) {
+  const selected = useMemo(
+    () => products.find((p) => String(p.id) === String(value)) || null,
+    [products, value],
+  );
+  const [query, setQuery] = useState(() => (selected ? productOptionLabel(selected) : ''));
+  const [open, setOpen] = useState(false);
+  const [activeIndex, setActiveIndex] = useState(-1);
+  const [menuStyle, setMenuStyle] = useState(null);
+  const wrapRef = useRef(null);
+  const inputRef = useRef(null);
+  const listId = useMemo(() => `pe-prod-list-${Math.random().toString(36).slice(2, 9)}`, []);
+
+  useEffect(() => {
+    if (!open) {
+      setQuery(selected ? productOptionLabel(selected) : '');
+    }
+  }, [selected, open]);
+
+  const matches = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    const list = Array.isArray(products) ? products : [];
+    if (!q) return list.slice(0, 40);
+    const scored = [];
+    for (const p of list) {
+      const nameStr = String(p.name || '').toLowerCase();
+      const code = String(p.product_code || p.sku || '').toLowerCase();
+      if (!nameStr.includes(q) && !code.includes(q) && String(p.id) !== q) continue;
+      const rank = nameStr.startsWith(q) || code.startsWith(q) ? 0 : 1;
+      scored.push({ p, rank });
+    }
+    scored.sort((a, b) => a.rank - b.rank || String(a.p.name || '').localeCompare(String(b.p.name || '')));
+    return scored.slice(0, 40).map((row) => row.p);
+  }, [products, query]);
+
+  const updateMenuPosition = () => {
+    const el = inputRef.current;
+    if (!el) return;
+
+    const vv = window.visualViewport;
+    const viewTop = vv?.offsetTop ?? 0;
+    const viewLeft = vv?.offsetLeft ?? 0;
+    const viewWidth = vv?.width ?? window.innerWidth;
+    const viewHeight = vv?.height ?? window.innerHeight;
+    const rect = el.getBoundingClientRect();
+    const margin = 8;
+    const isMobile = viewWidth < 768;
+
+    // Never wider than the visible viewport (keyboard-safe).
+    const width = Math.max(
+      160,
+      Math.min(isMobile ? viewWidth - margin * 2 : Math.max(rect.width, 280), viewWidth - margin * 2),
+    );
+    let left = rect.left;
+    if (isMobile) {
+      left = viewLeft + margin;
+    } else {
+      left = Math.min(Math.max(rect.left, viewLeft + margin), viewLeft + viewWidth - width - margin);
+    }
+
+    const spaceBelow = viewTop + viewHeight - rect.bottom - margin;
+    const spaceAbove = rect.top - viewTop - margin;
+    // Prefer above the field when the keyboard leaves little room below.
+    const preferBelow = spaceBelow >= 120 && spaceBelow >= spaceAbove;
+    const available = Math.max(preferBelow ? spaceBelow : spaceAbove, 72);
+    const maxHeight = Math.min(isMobile ? 200 : 280, available);
+
+    const style = {
+      position: 'fixed',
+      left,
+      width,
+      maxHeight,
+      height: 'auto',
+      overflowY: 'auto',
+      WebkitOverflowScrolling: 'touch',
+      zIndex: 4000,
+      top: 'auto',
+      bottom: 'auto',
+    };
+
+    if (preferBelow) {
+      style.top = Math.min(rect.bottom + 4, viewTop + viewHeight - margin - 48);
+    } else {
+      // Anchor to the top of available space above the input (works with visualViewport).
+      style.top = Math.max(viewTop + margin, rect.top - maxHeight - 4);
+    }
+
+    setMenuStyle(style);
+  };
+
+  useEffect(() => {
+    if (!open) return undefined;
+    updateMenuPosition();
+    // Keep the field visible above the soft keyboard on phones.
+    try {
+      inputRef.current?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    } catch (_) {
+      /* ignore */
+    }
+    const repositionTimers = [50, 200, 450].map((ms) => window.setTimeout(updateMenuPosition, ms));
+    const onDown = (e) => {
+      if (!wrapRef.current?.contains(e.target) && !e.target.closest?.('.pe-product-search-menu')) {
+        setOpen(false);
+      }
+    };
+    const onKey = (e) => {
+      if (e.key === 'Escape') setOpen(false);
+    };
+    const onReposition = () => updateMenuPosition();
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('touchstart', onDown, { passive: true });
+    document.addEventListener('keydown', onKey);
+    window.addEventListener('resize', onReposition);
+    window.addEventListener('scroll', onReposition, true);
+    const vv = window.visualViewport;
+    vv?.addEventListener('resize', onReposition);
+    vv?.addEventListener('scroll', onReposition);
+    return () => {
+      repositionTimers.forEach((id) => window.clearTimeout(id));
+      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('touchstart', onDown);
+      document.removeEventListener('keydown', onKey);
+      window.removeEventListener('resize', onReposition);
+      window.removeEventListener('scroll', onReposition, true);
+      vv?.removeEventListener('resize', onReposition);
+      vv?.removeEventListener('scroll', onReposition);
+    };
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    updateMenuPosition();
+    return undefined;
+  }, [open, matches.length, query]);
+
+  const pick = (product) => {
+    onChange(String(product?.id || ''));
+    setQuery(product ? productOptionLabel(product) : '');
+    setOpen(false);
+    setActiveIndex(-1);
+  };
+
+  const onKeyDown = (e) => {
+    if (!open && (e.key === 'ArrowDown' || e.key === 'Enter')) {
+      setOpen(true);
+      return;
+    }
+    if (!open) return;
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setActiveIndex((i) => (i + 1) % Math.max(matches.length, 1));
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setActiveIndex((i) => (i <= 0 ? Math.max(matches.length - 1, 0) : i - 1));
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      if (activeIndex >= 0 && matches[activeIndex]) pick(matches[activeIndex]);
+    }
+  };
+
+  const menu = open ? (
+    <div id={listId} className="pe-product-search-menu" role="listbox" style={menuStyle || undefined}>
+      {!matches.length ? (
+        <div className="pe-product-search-empty">No products match</div>
+      ) : (
+        matches.map((p, index) => {
+          const isActive = index === activeIndex || String(p.id) === String(value);
+          const thumbSrc = productImageSrc(p, p.id, baseUrl, imagePlaceholder);
+          return (
+            <button
+              key={p.id}
+              type="button"
+              role="option"
+              aria-selected={String(p.id) === String(value)}
+              className={`pe-product-search-option${isActive ? ' is-active' : ''}`}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => pick(p)}
+            >
+              <PeImageThumb
+                src={thumbSrc}
+                placeholder={imagePlaceholder}
+                className="pe-product-search-thumb"
+                iconSize={16}
+              />
+              <span className="pe-product-search-meta">
+                <span className="pe-product-search-name">{p.name || 'Unnamed'}</span>
+                <span className="pe-product-search-code">{p.product_code || p.sku || ''}</span>
+              </span>
+            </button>
+          );
+        })
+      )}
+    </div>
+  ) : null;
+
+  return (
+    <div className={`pe-product-search${open ? ' is-open' : ''}`} ref={wrapRef}>
+      <input type="hidden" name={name} value={value || ''} required={required} />
+      <input
+        ref={inputRef}
+        type="search"
+        className="pe-input pe-product-search-input"
+        value={query}
+        placeholder={placeholder}
+        aria-label={ariaLabel}
+        aria-autocomplete="list"
+        aria-expanded={open}
+        aria-controls={listId}
+        autoComplete="off"
+        onFocus={() => setOpen(true)}
+        onChange={(e) => {
+          setQuery(e.target.value);
+          setOpen(true);
+          setActiveIndex(-1);
+        }}
+        onKeyDown={onKeyDown}
+      />
+      {typeof document !== 'undefined' && menu ? createPortal(menu, document.body) : null}
+    </div>
+  );
+}
+
+const ATTACH_ACCEPT = '.pdf,.jpg,.jpeg,.png,.docx,.xlsx,.xls,.csv,.txt,image/*';
+
+function formatAttachSize(bytes) {
+  const n = Number(bytes) || 0;
+  if (n < 1024) return `${n} B`;
+  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
+  return `${(n / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function attachFileKey(file) {
+  return `${file.name}|${file.size}|${file.lastModified}`;
+}
+
+function AttachmentsPicker() {
+  const inputRef = useRef(null);
+  const [files, setFiles] = useState([]);
+  const [dragging, setDragging] = useState(false);
+
+  const syncInput = (next) => {
+    const unique = [];
+    const seen = new Set();
+    next.forEach((file) => {
+      const key = attachFileKey(file);
+      if (seen.has(key)) return;
+      seen.add(key);
+      unique.push(file);
+    });
+    setFiles(unique);
+    const dt = new DataTransfer();
+    unique.forEach((file) => dt.items.add(file));
+    if (inputRef.current) inputRef.current.files = dt.files;
+  };
+
+  const addFiles = (list) => {
+    if (!list?.length) return;
+    syncInput([...files, ...Array.from(list)]);
+  };
+
+  const removeAt = (index) => {
+    syncInput(files.filter((_, i) => i !== index));
+  };
+
+  return (
+    <div className="pe-attach">
+      <div className="pe-attach-head">
+        <span className="pe-field-label">Attachments</span>
+        {files.length > 0 ? (
+          <span className="pe-attach-count">{files.length} file{files.length === 1 ? '' : 's'}</span>
+        ) : null}
+      </div>
+
+      <div
+        className={`pe-attach-dropzone${dragging ? ' is-dragging' : ''}${files.length ? ' has-files' : ''}`}
+        onDragEnter={(e) => {
+          e.preventDefault();
+          setDragging(true);
+        }}
+        onDragOver={(e) => {
+          e.preventDefault();
+          setDragging(true);
+        }}
+        onDragLeave={(e) => {
+          e.preventDefault();
+          if (!e.currentTarget.contains(e.relatedTarget)) setDragging(false);
+        }}
+        onDrop={(e) => {
+          e.preventDefault();
+          setDragging(false);
+          addFiles(e.dataTransfer.files);
+        }}
+        onClick={() => inputRef.current?.click()}
+        role="button"
+        tabIndex={0}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            inputRef.current?.click();
+          }
+        }}
+      >
+        <input
+          ref={inputRef}
+          type="file"
+          name="attachments[]"
+          className="pe-attach-input"
+          multiple
+          accept={ATTACH_ACCEPT}
+          onChange={(e) => {
+            const picked = e.target.files;
+            e.target.value = '';
+            addFiles(picked);
+          }}
+        />
+        <span className="pe-attach-icon" aria-hidden="true">
+          <HiOutlineCloudArrowUp style={{ width: 28, height: 28 }} />
+        </span>
+        <span className="pe-attach-title">
+          {files.length ? 'Drop more files, or click to browse' : 'Drop files here, or click to browse'}
+        </span>
+        <span className="pe-attach-hint">PDF, images, Word, Excel, CSV, or TXT</span>
+      </div>
+
+      {files.length > 0 ? (
+        <ul className="pe-attach-list">
+          {files.map((file, index) => (
+            <li key={attachFileKey(file)} className="pe-attach-item">
+              <span className="pe-attach-item-icon" aria-hidden="true">
+                <HiOutlineDocument style={{ width: 18, height: 18 }} />
+              </span>
+              <span className="pe-attach-item-meta">
+                <span className="pe-attach-item-name" title={file.name}>{file.name}</span>
+                <span className="pe-attach-item-size">{formatAttachSize(file.size)}</span>
+              </span>
+              <button
+                type="button"
+                className="pe-attach-item-remove"
+                title="Remove"
+                aria-label={`Remove ${file.name}`}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  removeAt(index);
+                }}
+              >
+                <HiOutlineXMark style={{ width: 16, height: 16 }} />
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </div>
+  );
+}
+
+export default function PurchaseCreate({ data }) {
+  const {
+    formAction = 'domestic_create.php',
+    indexUrl = 'index.php',
+    catalogueUrl = '',
+    baseUrl = '/staff/stock/',
+    exchangeRateApiUrl = 'exchange_rate.php',
+    productImagePlaceholder = '',
+    suppliers = [],
+    products = [],
+    poCurrencyOptions = {},
+    displayBotRate = null,
+    selectedCurrencyCode: initialCurrencyCode = 'TZS',
+    currencySymbol = '',
+    stockPurchaseVouchers = [],
+    voucherSalesOrderItemsMap = {},
+    cloned_po = null,
+    cloned_items = [],
+    classificationPrefillItems = null,
+    isClassificationEdit = false,
+    classificationPoId = null,
+    classificationPoNumber = '',
+    selectedVoucherIds: initialSelectedVoucherIds = [],
+    purchaseTypeDefault = 'domestic',
+    error: initialError = '',
+    prefillProductId = null,
+    prefillQty = null,
+    supplierSetupError = '',
+  } = data || {};
+
+  const initialDisplayRate = (() => {
+    if (displayBotRate != null && Number(displayBotRate) > 0) return Number(displayBotRate);
+    return String(initialCurrencyCode || 'TZS').toUpperCase() === 'TZS' ? 1 : 1;
+  })();
+
+  const [purchaseType, setPurchaseType] = useState(
+    purchaseTypeDefault === 'import' || cloned_po?.purchase_type === 'import' ? 'import' : 'domestic',
+  );
+  const [supplierId, setSupplierId] = useState(cloned_po?.supplier_id != null ? String(cloned_po.supplier_id) : '');
+  const [supplierInvoiceNo] = useState(cloned_po?.supplier_invoice_no || '');
+  const [purchaseOrderDate, setPurchaseOrderDate] = useState(() => {
+    if (cloned_po?.purchase_order_date) return String(cloned_po.purchase_order_date).slice(0, 10);
+    if (cloned_po?.created_at) return String(cloned_po.created_at).slice(0, 10);
+    return new Date().toISOString().slice(0, 10);
+  });
+  const [notes, setNotes] = useState(cloned_po?.notes ?? '');
+  const [termsConditions, setTermsConditions] = useState(cloned_po?.terms_conditions ?? cloned_po?.terms ?? '');
+  const [taxPercentage, setTaxPercentage] = useState(cloned_po ? Number(cloned_po.tax_percentage) || 0 : 0);
+  const [discountPercentage, setDiscountPercentage] = useState(
+    cloned_po ? Number(cloned_po.discount_percentage) || 0 : 0,
+  );
+  const [currencyCode, setCurrencyCode] = useState(
+    String(cloned_po?.currency || initialCurrencyCode || 'TZS').toUpperCase(),
+  );
+  const [exchangeRate, setExchangeRate] = useState(initialDisplayRate);
+  const [items, setItems] = useState([emptyItem()]);
+  const [selectedVoucherIds] = useState(() =>
+    (initialSelectedVoucherIds || []).map((id) => Number(id)).filter((id) => id > 0),
+  );
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [error] = useState(initialError);
+  const [currencyMenuOpen, setCurrencyMenuOpen] = useState(false);
+  const [initialized, setInitialized] = useState(false);
+  const currencyPickerRef = useRef(null);
+  const [hasSeedSource] = useState(() => {
+    const params = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : new URLSearchParams();
+    return !!(
+      cloned_po
+      || isClassificationEdit
+      || prefillProductId
+      || params.get('product_id')
+      || (initialSelectedVoucherIds || []).some((id) => Number(id) > 0)
+    );
+  });
+
+  const currencyCodes = useMemo(() => Object.keys(poCurrencyOptions || {}), [poCurrencyOptions]);
+  const selectedCurrencyMeta = poCurrencyOptions[currencyCode] || {
+    name: currencyCode,
+    symbol: currencySymbol || currencyCode,
+  };
+  const selectedCurrencyFlagUrl = currencyFlagUrl(selectedCurrencyMeta);
+  const paymentVoucherIdsCsv = selectedVoucherIds.join(',');
+  const paymentVoucherIdFirst = selectedVoucherIds.length ? String(selectedVoucherIds[0]) : '';
+  const noSuppliers = !suppliers || suppliers.length === 0;
+
+  useEffect(() => {
+    if (initialized) return;
+    setInitialized(true);
+    if (typeof window === 'undefined') return;
+
+    let rateNum = Number(exchangeRate) || 1;
+    let applied = false;
+    let draftItems = [];
+    let draftSupplier = '';
+
+    const fromCatalogue = !!localStorage.getItem(CATALOGUE_ITEMS_KEY)
+      || new URLSearchParams(window.location.search).has('catalogue_product_ids');
+    try {
+      const d = (fromCatalogue || !hasSeedSource) ? readFormDraft() : null;
+      if (d) {
+        if (d.supplierId) { draftSupplier = String(d.supplierId); setSupplierId(draftSupplier); }
+        if (d.purchaseType) setPurchaseType(d.purchaseType);
+        if (d.purchaseOrderDate) setPurchaseOrderDate(d.purchaseOrderDate);
+        if (d.currencyCode) setCurrencyCode(d.currencyCode);
+        if (Number(d.exchangeRate) > 0) { rateNum = Number(d.exchangeRate); setExchangeRate(rateNum); }
+        if (d.notes != null) setNotes(d.notes);
+        if (d.termsConditions != null) setTermsConditions(d.termsConditions);
+        if (d.taxPercentage != null) setTaxPercentage(d.taxPercentage);
+        if (d.discountPercentage != null) setDiscountPercentage(d.discountPercentage);
+        draftItems = (Array.isArray(d.items) ? d.items : [])
+          .filter((it) => it && it.product_id && products.some((p) => String(p.id) === String(it.product_id)))
+          .map((it) => ({ ...it, id: newRowId() }));
+      }
+    } catch (_) { /* ignore */ }
+
+    try {
+      const raw = localStorage.getItem(CATALOGUE_ITEMS_KEY);
+      localStorage.removeItem(CATALOGUE_ITEMS_KEY);
+      localStorage.removeItem(CATALOGUE_SELECTION_DRAFT_KEY);
+      const picked = raw ? JSON.parse(raw) : null;
+      if (Array.isArray(picked) && picked.length > 0) {
+        const merged = [...draftItems];
+        picked.forEach((it) => {
+          const p = stockItemForCatalogueProduct(products, it.product_id);
+          if (!p) return;
+          const existing = merged.findIndex((row) => String(row.product_id) === String(p.id));
+          if (existing >= 0) {
+            merged[existing] = { ...merged[existing], quantity: Number(it.quantity) || 1 };
+          } else {
+            merged.push(makeItemFromBase(p.id, it.quantity, productUnitBase(p), rateNum));
+          }
+        });
+        if (!draftSupplier) {
+          const firstProd = stockItemForCatalogueProduct(products, picked[0].product_id);
+          if (firstProd?.supplier_id) setSupplierId(String(firstProd.supplier_id));
+        }
+        if (merged.length) {
+          setItems(merged);
+          applied = true;
+        }
+      }
+    } catch (_) { /* ignore */ }
+
+    if (!applied && draftItems.length) {
+      setItems(draftItems);
+      applied = true;
+    }
+
+    if (!applied) {
+      const params = new URLSearchParams(window.location.search);
+      const preProdId = prefillProductId || params.get('product_id');
+      const preQty = prefillQty != null ? prefillQty : params.get('qty');
+      if (preProdId) {
+        const p = products.find((x) => String(x.id) === String(preProdId));
+        if (p?.supplier_id) setSupplierId(String(p.supplier_id));
+        setItems([makeItemFromBase(preProdId, preQty, productUnitBase(p), rateNum)]);
+        applied = true;
+      }
+    }
+
+    if (!applied && cloned_items?.length) {
+      if (cloned_po?.supplier_id) setSupplierId(String(cloned_po.supplier_id));
+      setItems(
+        cloned_items.map((it) => {
+          const raw = Number(it.unit_price) || 0;
+          if (it.unit_price_is_display) {
+            return {
+              id: newRowId(),
+              product_id: String(it.product_id || ''),
+              quantity: Number(it.quantity) || 1,
+              base_price: rateNum > 0 ? raw / rateNum : raw,
+              unit_price: Number(raw.toFixed(2)),
+            };
+          }
+          return makeItemFromBase(it.product_id, it.quantity, raw, rateNum);
+        }),
+      );
+      applied = true;
+    }
+
+    if (!applied && isClassificationEdit && classificationPrefillItems?.length) {
+      setItems(
+        classificationPrefillItems.map((it) => {
+          const display = Number(it.unit_display ?? it.unit_price) || 0;
+          return {
+            id: newRowId(),
+            product_id: String(it.product_id || ''),
+            quantity: Number(it.quantity) || 1,
+            base_price: rateNum > 0 ? display / rateNum : display,
+            unit_price: Number(display.toFixed(2)),
+          };
+        }),
+      );
+      applied = true;
+    }
+
+    const seedIds = (initialSelectedVoucherIds || []).map((id) => Number(id)).filter((id) => id > 0);
+    if (seedIds.length) {
+      const firstV = (stockPurchaseVouchers || []).find((v) => Number(v.id) === seedIds[0]);
+      if (firstV?.supplier_id) setSupplierId((prev) => prev || String(firstV.supplier_id));
+      if (!applied) {
+        const lines = [];
+        seedIds.forEach((vid) => {
+          const mapped = voucherSalesOrderItemsMap?.[String(vid)] || voucherSalesOrderItemsMap?.[vid];
+          if (Array.isArray(mapped)) lines.push(...mapped);
+        });
+        const mappedItems = mapLinesToItems(lines, rateNum);
+        if (mappedItems) setItems(mappedItems);
+      }
+    }
+  }, [initialized]); // eslint-disable-line react-hooks/exhaustive-deps -- one-shot init
+
+  useEffect(() => {
+    if (!currencyMenuOpen) return undefined;
+    const onPointer = (e) => {
+      if (!currencyPickerRef.current?.contains(e.target)) setCurrencyMenuOpen(false);
+    };
+    const onKey = (e) => {
+      if (e.key === 'Escape') setCurrencyMenuOpen(false);
+    };
+    document.addEventListener('mousedown', onPointer);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onPointer);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [currencyMenuOpen]);
+
+  const updateItemsCurrencyPricing = (rateNum) => {
+    setItems((prev) =>
+      prev.map((it) => ({ ...it, unit_price: Number(((Number(it.base_price) || 0) * rateNum).toFixed(2)) })),
+    );
+  };
+
+  const handleCurrencyChange = async (code) => {
+    setCurrencyCode(code);
+    setCurrencyMenuOpen(false);
+    if (code === 'TZS') {
+      setExchangeRate(1.0);
+      updateItemsCurrencyPricing(1.0);
+      return;
+    }
+    try {
+      const res = await fetch(`${exchangeRateApiUrl}?currency=${encodeURIComponent(code)}`, {
+        credentials: 'same-origin',
+      });
+      const result = await res.json();
+      if (result.ok && result.rate) {
+        const newRate = parseFloat(result.rate) || 1.0;
+        setExchangeRate(newRate);
+        updateItemsCurrencyPricing(newRate);
+      }
+    } catch (err) {
+      console.error('Failed to fetch exchange rate', err);
+    }
+  };
+
+  const handleExchangeRateChange = (rateVal) => {
+    setExchangeRate(rateVal);
+    const rateNum = parseFloat(rateVal) || 0;
+    if (rateNum > 0) updateItemsCurrencyPricing(rateNum);
+  };
+
+  const addRow = () => setItems((prev) => [...prev, emptyItem()]);
+
+  const currentDraft = () => ({
+    supplierId,
+    purchaseType,
+    purchaseOrderDate,
+    currencyCode,
+    exchangeRate,
+    notes,
+    termsConditions,
+    taxPercentage,
+    discountPercentage,
+    items: items.filter((row) => row.product_id),
+  });
+
+  useEffect(() => {
+    if (!initialized || hasSeedSource) return;
+    writeFormDraft(currentDraft());
+  }, [initialized, supplierId, purchaseType, purchaseOrderDate, currencyCode, exchangeRate, notes, // eslint-disable-line react-hooks/exhaustive-deps
+    termsConditions, taxPercentage, discountPercentage, items]);
+
+  const openCatalogue = () => {
+    writeFormDraft(currentDraft());
+    try {
+      localStorage.setItem(
+        CATALOGUE_SELECTION_DRAFT_KEY,
+        JSON.stringify(catalogueSelectionFromItems(products, items)),
+      );
+    } catch (_) { /* ignore */ }
+  };
+  const removeRow = (id) => setItems((prev) => (prev.length > 1 ? prev.filter((r) => r.id !== id) : prev));
+
+  const updateRow = (id, updates) => {
+    setItems((prev) =>
+      prev.map((r) => {
+        if (r.id !== id) return r;
+        const next = { ...r, ...updates };
+        if (updates.unit_price !== undefined) {
+          const nextPrice = parseFloat(updates.unit_price) || 0;
+          const rateNum = Number(exchangeRate) || 1;
+          next.base_price = rateNum > 0 ? nextPrice / rateNum : nextPrice;
+        }
+        return next;
+      }),
+    );
+  };
+
+  const onProductChange = (id, productId) => {
+    const p = products.find((x) => String(x.id) === String(productId));
+    const rateNum = Number(exchangeRate) || 1;
+    const baseVal = productUnitBase(p);
+    updateRow(id, {
+      product_id: String(productId || ''),
+      unit_price: Number((baseVal * rateNum).toFixed(2)),
+      base_price: baseVal,
+    });
+    if (p?.supplier_id && !supplierId) setSupplierId(String(p.supplier_id));
+  };
+
+  const subtotal = useMemo(
+    () => items.reduce((sum, r) => sum + (Number(r.quantity) || 0) * (Number(r.unit_price) || 0), 0),
+    [items],
+  );
+  const discountAmt = subtotal * ((Number(discountPercentage) || 0) / 100);
+  const taxable = Math.max(0, subtotal - discountAmt);
+  const taxAmount = taxable * ((Number(taxPercentage) || 0) / 100);
+  const grandTotal = taxable + taxAmount;
+
+  const formatMoney = (n) =>
+    currencyCode +
+    ' ' +
+    (Number(n) || 0).toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+  const validItemCount = items.filter((r) => String(r.product_id || '').trim() !== '').length;
+
+  const submitLabel = isClassificationEdit
+    ? (isSubmitting ? 'Saving...' : 'Save classification')
+    : (isSubmitting ? 'Creating...' : 'Create Purchase Order');
+
+  return (
+    <div className="pe-shell pe-shell--compact pe-shell--voucher">
+      <div className="pe-topbar pe-topbar--actions-only">
+        <div className="pe-topbar-actions">
+          {catalogueUrl ? (
+            <a
+              href={catalogueUrlWithSelected(catalogueUrl, catalogueSelectionFromItems(products, items))}
+              onClick={openCatalogue}
+              className="pe-icon-link"
+              title="Catalogue"
+              aria-label="Open catalogue"
+            >
+              <HiOutlineBookOpen style={{ width: 20, height: 20 }} />
+            </a>
+          ) : null}
+          <a href={indexUrl} className="pe-icon-link" title="Back to list" aria-label="Back to purchase orders">
+            <HiOutlineArrowLeft style={{ width: 20, height: 20 }} />
+          </a>
+        </div>
+      </div>
+
+      {error ? (
+        <div className="pe-alert pe-alert--error">
+          <HiOutlineExclamationCircle style={{ width: 18, height: 18, flexShrink: 0 }} />
+          <div>{error}</div>
+        </div>
+      ) : null}
+
+      {noSuppliers || supplierSetupError ? (
+        <div className="pe-alert pe-alert--warn">
+          <HiOutlineExclamationCircle style={{ width: 18, height: 18, flexShrink: 0 }} />
+          <div>
+            {supplierSetupError
+              || 'No suppliers found yet. Add at least one supplier before creating a purchase order.'}
+          </div>
+        </div>
+      ) : null}
+
+      {isClassificationEdit ? (
+        <div className="pe-alert pe-alert--warn">
+          <HiOutlineExclamationCircle style={{ width: 18, height: 18, flexShrink: 0 }} />
+          <div>
+            Classification edit for <strong>{classificationPoNumber || ('PO #' + classificationPoId)}</strong>.
+            Adjust type and vouchers, then save.
+          </div>
+        </div>
+      ) : null}
+
+      <form
+        method="POST"
+        action={formAction}
+        encType="multipart/form-data"
+        onSubmit={() => {
+          setIsSubmitting(true);
+          clearFormDraft();
+        }}
+        className="pe-layout pe-layout--flat"
+      >
+        <input type="hidden" name="procurement_journey" value="standard" />
+        <input type="hidden" name="payment_voucher_ids" value={paymentVoucherIdsCsv} />
+        <input type="hidden" name="payment_voucher_id" value={paymentVoucherIdFirst} />
+        {isClassificationEdit ? (
+          <>
+            <input type="hidden" name="save_classification" value="1" />
+            <input type="hidden" name="po_id" value={classificationPoId || ''} />
+          </>
+        ) : null}
+
+        <div className="pe-main">
+          <section id="pe-supplier" className="pe-section">
+            <header className="pe-section-head">
+              <h2>General Information</h2>
+              <p>Who you are buying from, in which currency, and when.</p>
+            </header>
+            <div className="pe-card">
+            <div className="pe-grid3">
+            <div className="pe-split-col pe-span-2">
+              <label className="pe-label">
+                Supplier <span className="pe-req">*</span>
+              </label>
+              <div className="pe-field">
+                <select
+                  className="pe-select"
+                  name="supplier_id"
+                  required={!selectedVoucherIds.length}
+                  value={supplierId}
+                  onChange={(e) => setSupplierId(e.target.value)}
+                >
+                  <option value="">Select supplier</option>
+                  {suppliers.map((s) => (
+                    <option key={s.id} value={s.id}>{s.name}</option>
+                  ))}
+                </select>
+              </div>
+            </div>
+            <div className="pe-split-col">
+              <label className="pe-label">Purchase type</label>
+              <div className="pe-field">
+                <div className="pe-type-toggle" role="radiogroup" aria-label="Purchase type">
+                  <label className={`pe-type-option${purchaseType === 'domestic' ? ' is-active' : ''}`}>
+                    <input
+                      type="radio"
+                      name="purchase_type"
+                      value="domestic"
+                      checked={purchaseType === 'domestic'}
+                      onChange={() => setPurchaseType('domestic')}
+                    />
+                    Internal
+                  </label>
+                  <label className={`pe-type-option${purchaseType === 'import' ? ' is-active' : ''}`}>
+                    <input
+                      type="radio"
+                      name="purchase_type"
+                      value="import"
+                      checked={purchaseType === 'import'}
+                      onChange={() => setPurchaseType('import')}
+                    />
+                    Abroad
+                  </label>
+                </div>
+              </div>
+            </div>
+            <div className="pe-split-col">
+              <label className="pe-label">
+                PO Date <span className="pe-req">*</span>
+              </label>
+              <div className="pe-field">
+                <input
+                  type="date"
+                  name="purchase_order_date"
+                  required
+                  className="pe-input"
+                  value={purchaseOrderDate}
+                  onChange={(e) => setPurchaseOrderDate(e.target.value)}
+                />
+              </div>
+            </div>
+            <div className="pe-split-col">
+              <label className="pe-label">Currency</label>
+              <div className="pe-field">
+                <input type="hidden" name="currency" value={currencyCode} />
+                <div className={`pe-currency-picker${currencyMenuOpen ? ' is-open' : ''}`} ref={currencyPickerRef}>
+                  <button
+                    type="button"
+                    className="pe-currency-picker-trigger"
+                    aria-haspopup="listbox"
+                    aria-expanded={currencyMenuOpen}
+                    onClick={() => setCurrencyMenuOpen((o) => !o)}
+                  >
+                    <img src={selectedCurrencyFlagUrl} alt="" className="pe-currency-flag" width={28} height={20} />
+                    <span className="pe-currency-picker-label">
+                      <span className="code">{currencyCode}</span>
+                      <span className="name">{selectedCurrencyMeta.name || currencyCode}</span>
+                    </span>
+                  </button>
+                  {currencyMenuOpen ? (
+                    <div className="pe-currency-picker-menu" role="listbox" aria-label="Currency options">
+                      {currencyCodes.map((code) => {
+                        const meta = poCurrencyOptions[code] || { name: code };
+                        const isSelected = code === currencyCode;
+                        return (
+                          <button
+                            key={code}
+                            type="button"
+                            className={`pe-currency-picker-option${isSelected ? ' is-selected' : ''}`}
+                            role="option"
+                            aria-selected={isSelected}
+                            onClick={() => handleCurrencyChange(code)}
+                          >
+                            <img
+                              src={currencyFlagUrl(meta)}
+                              alt=""
+                              className="pe-currency-flag"
+                              width={28}
+                              height={20}
+                              loading="lazy"
+                            />
+                            <span className="code">{code}</span>
+                            <span className="name">{meta.name || code}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  ) : null}
+                </div>
+              </div>
+            </div>
+            <div className="pe-split-col">
+              <label className="pe-label">Exchange Rate</label>
+              <div className="pe-field">
+                <input
+                  type="number"
+                  step="0.0001"
+                  min="0.0001"
+                  name="exchange_rate"
+                  className={`pe-input${currencyCode === 'TZS' ? ' pe-input--ro' : ''}`}
+                  value={exchangeRate}
+                  onChange={(e) => handleExchangeRateChange(e.target.value)}
+                  readOnly={currencyCode === 'TZS'}
+                />
+              </div>
+            </div>
+            <input type="hidden" name="supplier_invoice_no" value={supplierInvoiceNo} />
+            </div>
+            </div>
+          </section>
+
+          <section id="pe-items" className="pe-section">
+            <header className="pe-section-head">
+              <h2>Order Items <span className="pe-req">*</span></h2>
+              <p>Products, quantities and unit prices for this order.</p>
+            </header>
+            <div className="pe-card pe-card--items">
+            <div className="pe-items">
+              <div className="pe-items-head" aria-hidden="true">
+                <span className="pe-items-col pe-items-col--idx" />
+                <span className="pe-items-col pe-items-col--img" />
+                <span className="pe-items-col pe-items-col--product">Product</span>
+                <span className="pe-items-col pe-items-col--qty">Qty</span>
+                <span className="pe-items-col pe-items-col--unit">Unit ({currencyCode})</span>
+                <span className="pe-items-col pe-items-col--total">Line total</span>
+                <span className="pe-items-col pe-items-col--action" />
+              </div>
+              {items.map((row, index) => {
+                const prod = products.find((p) => String(p.id) === String(row.product_id));
+                const total = (Number(row.quantity) || 0) * (Number(row.unit_price) || 0);
+                const imgSrc = productImageSrc(prod, row.product_id, baseUrl, productImagePlaceholder);
+                return (
+                  <div className="pe-item pe-item--row" key={row.id}>
+                    <span className="pe-items-col pe-items-col--idx">{index + 1}</span>
+                    <LineProductThumb src={imgSrc} placeholder={productImagePlaceholder} />
+                    <div className="pe-items-col pe-items-col--product">
+                      <ProductSearchSelect
+                        products={products}
+                        value={row.product_id}
+                        onChange={(productId) => onProductChange(row.id, productId)}
+                        required
+                        ariaLabel={`Product for item ${index + 1}`}
+                        baseUrl={baseUrl}
+                        imagePlaceholder={productImagePlaceholder}
+                      />
+                    </div>
+                    <div className="pe-items-col pe-items-col--qty" data-mobile-label="Qty">
+                      <input
+                        type="number"
+                        name="quantity[]"
+                        className="pe-input"
+                        min="0.01"
+                        step="0.01"
+                        inputMode="decimal"
+                        value={row.quantity}
+                        onChange={(e) => updateRow(row.id, { quantity: e.target.value })}
+                        aria-label={`Quantity for item ${index + 1}`}
+                      />
+                    </div>
+                    <div className="pe-items-col pe-items-col--unit" data-mobile-label={`Unit (${currencyCode})`}>
+                      <input
+                        type="number"
+                        step="0.01"
+                        name="unit_price[]"
+                        className="pe-input"
+                        inputMode="decimal"
+                        value={row.unit_price || ''}
+                        onChange={(e) => updateRow(row.id, { unit_price: e.target.value })}
+                        aria-label={`Unit price for item ${index + 1}`}
+                      />
+                    </div>
+                    <div className="pe-items-col pe-items-col--total" data-mobile-label="Line total">
+                      <input
+                        type="text"
+                        className="pe-input pe-input--ro"
+                        value={formatMoney(total)}
+                        readOnly
+                        aria-label={`Line total for item ${index + 1}`}
+                      />
+                    </div>
+                    <div className="pe-items-col pe-items-col--action">
+                      <button
+                        type="button"
+                        className="pe-icon-btn"
+                        onClick={() => removeRow(row.id)}
+                        title="Remove item"
+                        aria-label="Remove item"
+                      >
+                        <HiOutlineTrash style={{ width: 16, height: 16 }} />
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="pe-items-foot">
+              <div className="pe-items-foot-actions">
+                <button type="button" className="pe-btn pe-btn--ghost" onClick={addRow}>
+                  <HiOutlinePlus style={{ width: 16, height: 16 }} /> Add item
+                </button>
+                {catalogueUrl ? (
+                  <a
+                    className="pe-catalogue-link"
+                    href={catalogueUrlWithSelected(catalogueUrl, catalogueSelectionFromItems(products, items))}
+                    onClick={openCatalogue}
+                  >
+                    <HiOutlineBookOpen style={{ width: 16, height: 16 }} /> Product catalogue
+                  </a>
+                ) : null}
+              </div>
+              <div className="pe-total">
+                <span>Subtotal ({validItemCount} item{validItemCount === 1 ? '' : 's'})</span>
+                <strong>{formatMoney(subtotal)}</strong>
+              </div>
+            </div>
+            </div>
+          </section>
+
+          <div className="pe-section-pair">
+          <section id="pe-totals" className="pe-section">
+            <header className="pe-section-head">
+              <h2>Discount &amp; Tax</h2>
+              <p>Adjust the order total before it goes to the supplier.</p>
+            </header>
+            <div className="pe-card">
+            <div className="pe-row pe-row--split">
+            <div className="pe-split-col">
+              <label className="pe-label">Discount (%)</label>
+              <div className="pe-field">
+                <input
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  max="100"
+                  name="discount_percentage"
+                  className="pe-input"
+                  value={discountPercentage}
+                  onChange={(e) => setDiscountPercentage(e.target.value)}
+                />
+              </div>
+            </div>
+            <div className="pe-split-col">
+              <label className="pe-label">Tax rate (%)</label>
+              <div className="pe-field">
+                <input
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  name="tax_percentage"
+                  className="pe-input"
+                  value={taxPercentage}
+                  onChange={(e) => setTaxPercentage(e.target.value)}
+                />
+              </div>
+            </div>
+            </div>
+
+            <dl className="pe-summary">
+              <div><dt>Subtotal</dt><dd>{formatMoney(subtotal)}</dd></div>
+              <div><dt>Discount</dt><dd>{discountAmt > 0 ? '- ' : ''}{formatMoney(discountAmt)}</dd></div>
+              <div><dt>Tax amount</dt><dd>{formatMoney(taxAmount)}</dd></div>
+              <div className="is-grand"><dt>Grand total</dt><dd>{formatMoney(grandTotal)}</dd></div>
+            </dl>
+            </div>
+          </section>
+
+          <section id="pe-notes" className="pe-section">
+            <header className="pe-section-head">
+              <h2>Notes &amp; Terms</h2>
+              <p>Internal notes and the terms that apply to this order.</p>
+            </header>
+            <div className="pe-card">
+            <div className="pe-notes-split">
+              <div className="pe-notes-col">
+                <label className="pe-field-label" htmlFor="pe-notes-input">Notes</label>
+                <textarea
+                  id="pe-notes-input"
+                  name="notes"
+                  rows={5}
+                  className="pe-textarea"
+                  placeholder="Internal notes..."
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                />
+              </div>
+              <div className="pe-notes-col">
+                <label className="pe-field-label" htmlFor="pe-terms-input">Terms &amp; Conditions</label>
+                <textarea
+                  id="pe-terms-input"
+                  name="terms_conditions"
+                  rows={5}
+                  className="pe-textarea"
+                  placeholder="Terms for the PO..."
+                  value={termsConditions}
+                  onChange={(e) => setTermsConditions(e.target.value)}
+                />
+              </div>
+            </div>
+            </div>
+          </section>
+          </div>
+
+          <section id="pe-attachments" className="pe-section">
+            <header className="pe-section-head">
+              <h2>Attachments</h2>
+              <p>Upload the supplier quotation, proforma or other documents (PDF, images, Office files).</p>
+            </header>
+            <div className="pe-card">
+              <AttachmentsPicker />
+            </div>
+
+            <div className="pe-actions">
+              <a href={indexUrl} className="pe-btn pe-btn--ghost">Cancel</a>
+              <button type="submit" className="pe-btn pe-btn--primary" disabled={isSubmitting || noSuppliers}>
+                {submitLabel}
+              </button>
+            </div>
+          </section>
+        </div>
+      </form>
+    </div>
+  );
+}

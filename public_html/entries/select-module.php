@@ -1,7 +1,7 @@
 <?php
-require_once __DIR__ . '/includes/config.php';
+require_once dirname(__DIR__) . '/includes/config.php';
 requireLogin();
-require_once __DIR__ . '/select-module-ui/lib.php';
+require_once dirname(__DIR__) . '/select-module-ui/lib.php';
 
 $userName = $_SESSION['full_name'] ?? 'User';
 if (!is_string($userName)) {
@@ -45,7 +45,7 @@ if (isset($_SESSION['active_module'])) {
 }
 
 $expensesModuleUpdateBadge = null;
-$expensesUpdateBadgePath = __DIR__ . '/modules/expenses/includes/update-badge.php';
+$expensesUpdateBadgePath = dirname(__DIR__) . '/modules/expenses/includes/update-badge.php';
 if (is_file($expensesUpdateBadgePath)) {
     require_once $expensesUpdateBadgePath;
     if (function_exists('expenses_module_update_badge')) {
@@ -55,7 +55,7 @@ if (is_file($expensesUpdateBadgePath)) {
 
 $emailModuleUpdateBadge = null;
 $emailModuleUpdateCampaign = null;
-$emailUpdateBadgePath = __DIR__ . '/modules/email/includes/update-badge.php';
+$emailUpdateBadgePath = dirname(__DIR__) . '/modules/email/includes/update-badge.php';
 if (is_file($emailUpdateBadgePath)) {
     require_once $emailUpdateBadgePath;
     if (function_exists('email_module_update_badge')) {
@@ -84,8 +84,8 @@ if (function_exists('countPendingPaymentVoucherTasks')) {
 $pvTasksListUrl = $companyRoute('employee/pending-voucher-tasks.php') . '?module=voucher';
 
 if ($isAdmin || $isRootAdminUsername) {
-    $salesSettingsLib = __DIR__ . '/modules/sales/settings/includes/settings-lib.php';
-    $salesFunctions = __DIR__ . '/modules/sales/functions.php';
+    $salesSettingsLib = dirname(__DIR__) . '/modules/sales/settings/includes/settings-lib.php';
+    $salesFunctions = dirname(__DIR__) . '/modules/sales/functions.php';
     if (is_file($salesFunctions)) {
         require_once $salesFunctions;
     }
@@ -475,7 +475,7 @@ $selectModuleConfig = [
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Select Module - <?= htmlspecialchars($currentCompanyName) ?></title>
-    <?php require_once __DIR__ . '/includes/partials/favicon.php'; echo erp_favicon_tags(); ?>
+    <?php require_once dirname(__DIR__) . '/includes/partials/favicon.php'; echo erp_favicon_tags(); ?>
     <?php if (function_exists('erp_get_theme_init_html')) {
         echo erp_get_theme_init_html();
     } else { ?>
@@ -486,8 +486,8 @@ $selectModuleConfig = [
         renderSystemFontHeadMarkup();
     } ?>
     <?php if ($desktopLatestVersion !== null):
-        $desktopBannerCss = __DIR__ . '/assets/css/desktop-update-banner.css';
-        $desktopBannerJs = __DIR__ . '/assets/js/desktop-update-banner.js';
+        $desktopBannerCss = dirname(__DIR__) . '/assets/css/desktop-update-banner.css';
+        $desktopBannerJs = dirname(__DIR__) . '/assets/js/desktop-update-banner.js';
         $desktopBannerCssVer = is_file($desktopBannerCss) ? (int) filemtime($desktopBannerCss) : time();
         $desktopBannerJsVer = is_file($desktopBannerJs) ? (int) filemtime($desktopBannerJs) : time();
     ?>
@@ -505,17 +505,17 @@ $selectModuleConfig = [
     </script>
     <?php if (function_exists('erp_get_nav_back_script_html')) {
         echo erp_get_nav_back_script_html();
-    } elseif (is_file(__DIR__ . '/includes/nav-back-script.php')) {
-        require __DIR__ . '/includes/nav-back-script.php';
+    } elseif (is_file(dirname(__DIR__) . '/includes/nav-back-script.php')) {
+        require dirname(__DIR__) . '/includes/nav-back-script.php';
     } ?>
-    <?php require __DIR__ . '/includes/text-selection-copy-assets.php'; ?>
+    <?php require dirname(__DIR__) . '/includes/text-selection-copy-assets.php'; ?>
 </head>
 <body>
     <noscript><div style="padding:2rem;font-family:sans-serif;">JavaScript is required to select a module.</div></noscript>
     <div id="root"></div>
     <script type="module" crossorigin src="<?= htmlspecialchars($assets['assetBase'] . $assets['jsFile'] . '?v=' . $assets['jsVersion'], ENT_QUOTES, 'UTF-8') ?>"></script>
     <?php
-    $poVerifyReminderPartial = __DIR__ . '/includes/partials/po_verify_reminder_popup.php';
+    $poVerifyReminderPartial = dirname(__DIR__) . '/includes/partials/po_verify_reminder_popup.php';
     if (is_file($poVerifyReminderPartial)) {
         require $poVerifyReminderPartial;
     }

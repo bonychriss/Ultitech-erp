@@ -2,10 +2,10 @@
 declare(strict_types=1);
 
 /**
- * ERP entry for Payroll ù erp-laravel Domains/Payroll + React UI.
+ * ERP entry for Payroll ÔøΩ erp-laravel Domains/Payroll + React UI.
  * URL: /{company}/payroll or /{company}/modules/payroll/index ? payroll.php
  */
-require_once __DIR__ . '/includes/functions.php';
+require_once dirname(__DIR__) . '/includes/functions.php';
 requireLogin();
 
 $userId = (int) ($_SESSION['user_id'] ?? 0);
@@ -69,7 +69,7 @@ $GLOBALS['ERP_PAYROLL_CONTEXT'] = [
 $GLOBALS['ERP_CONTEXT'] = $GLOBALS['ERP_PAYROLL_CONTEXT'];
 $GLOBALS['ERP_CONTEXT']['module'] = 'payroll';
 
-$laravelRoot = __DIR__ . '/erp-laravel';
+$laravelRoot = dirname(__DIR__) . '/erp-laravel';
 $laravelAutoload = $laravelRoot . '/vendor/autoload.php';
 
 $laravelEnv = $laravelRoot . '/.env';

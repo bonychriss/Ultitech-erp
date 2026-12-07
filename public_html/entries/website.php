@@ -6,7 +6,7 @@ declare(strict_types=1);
  * Ultimate ? ultimate.co.tz � Roadmaster ? roadmasterspares.com
  * URL: /{company}/website
  */
-require_once __DIR__ . '/includes/functions.php';
+require_once dirname(__DIR__) . '/includes/functions.php';
 requireLogin();
 
 $userId = (int) ($_SESSION['user_id'] ?? 0);
@@ -42,16 +42,16 @@ if (trim((string) ($_GET['view'] ?? '')) === '') {
 
 $ajax = (string) ($_GET['ajax'] ?? '');
 if (in_array($ajax, ['sync', 'cancel'], true)) {
-    require __DIR__ . '/stock/web-services.php';
+    require dirname(__DIR__) . '/stock/web-services.php';
     exit;
 }
 if ($ajax === 'dashboard-pdf') {
-    require __DIR__ . '/stock/web-dashboard-pdf.php';
+    require dirname(__DIR__) . '/stock/web-dashboard-pdf.php';
     exit;
 }
 if ($ajax === 'ad-email') {
-    require_once __DIR__ . '/stock/config/database.php';
-    require_once __DIR__ . '/stock/includes/web-advertisements-lib.php';
+    require_once dirname(__DIR__) . '/stock/config/database.php';
+    require_once dirname(__DIR__) . '/stock/includes/web-advertisements-lib.php';
     if (!isset($pdo) || !$pdo instanceof PDO) {
         header('Content-Type: application/json; charset=utf-8');
         http_response_code(500);
@@ -81,7 +81,7 @@ $GLOBALS['ERP_CONTEXT'] = [
     'module' => 'website',
 ];
 
-$laravelRoot = __DIR__ . '/erp-laravel';
+$laravelRoot = dirname(__DIR__) . '/erp-laravel';
 $laravelAutoload = $laravelRoot . '/vendor/autoload.php';
 $laravelEnv = $laravelRoot . '/.env';
 $laravelEnvExample = $laravelRoot . '/.env.example';

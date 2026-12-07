@@ -1,6 +1,6 @@
 <?php
 define('ERP_SKIP_SYSTEM_FONT_OB', true);
-require_once __DIR__ . '/includes/functions.php';
+require_once dirname(__DIR__) . '/includes/functions.php';
 
 $companySlug = getRequestedCompanySlug();
 $selectedCompany = null;
@@ -73,11 +73,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-require_once __DIR__ . '/login-ui/lib.php';
+require_once dirname(__DIR__) . '/login-ui/lib.php';
 
-$illustrationPath = __DIR__ . '/assets/images/signup-image.jpg';
+$illustrationPath = dirname(__DIR__) . '/assets/images/signup-image.jpg';
 if (!is_file($illustrationPath)) {
-    $illustrationPath = __DIR__ . '/assets/images/signin-image.jpg';
+    $illustrationPath = dirname(__DIR__) . '/assets/images/signin-image.jpg';
 }
 $illustrationVer = is_file($illustrationPath) ? (int) filemtime($illustrationPath) : time();
 $illustrationFile = basename($illustrationPath);

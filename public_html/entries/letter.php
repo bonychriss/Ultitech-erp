@@ -2,10 +2,10 @@
 declare(strict_types=1);
 
 /**
- * ERP entry for Letter — erp-laravel Domains/Letter + React letterhead UI.
+ * ERP entry for Letter ï¿½ erp-laravel Domains/Letter + React letterhead UI.
  * URL: /{company}/letter or /{company}/modules/letter/index ? letter.php
  */
-require_once __DIR__ . '/includes/functions.php';
+require_once dirname(__DIR__) . '/includes/functions.php';
 requireLogin();
 
 $userId = (int) ($_SESSION['user_id'] ?? 0);
@@ -45,7 +45,7 @@ $GLOBALS['ERP_LETTER_CONTEXT'] = [
 $GLOBALS['ERP_CONTEXT'] = $GLOBALS['ERP_LETTER_CONTEXT'];
 $GLOBALS['ERP_CONTEXT']['module'] = 'letter';
 
-$laravelRoot = __DIR__ . '/erp-laravel';
+$laravelRoot = dirname(__DIR__) . '/erp-laravel';
 $laravelAutoload = $laravelRoot . '/vendor/autoload.php';
 
 $laravelEnv = $laravelRoot . '/.env';

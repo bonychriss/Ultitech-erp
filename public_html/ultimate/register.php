@@ -7,4 +7,4 @@ if (empty($_GET['company_slug'])) {
     $_GET['company_slug'] = 'ultimate';
 }
 
-require dirname(__DIR__) . DIRECTORY_SEPARATOR . 'register.php';
+require dirname(__DIR__) . DIRECTORY_SEPARATOR . 'entries' . DIRECTORY_SEPARATOR . 'register.php';

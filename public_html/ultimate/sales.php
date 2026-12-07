@@ -9,4 +9,4 @@ if (empty($_GET['company_slug'])) {
 if (!isset($_GET['module']) || (string) $_GET['module'] === '') {
     $_GET['module'] = 'sales';
 }
-require dirname(__DIR__) . DIRECTORY_SEPARATOR . 'sales.php';
+require dirname(__DIR__) . DIRECTORY_SEPARATOR . 'entries' . DIRECTORY_SEPARATOR . 'sales.php';

@@ -5,7 +5,7 @@ declare(strict_types=1);
  * ERP entry for Suggest — erp-laravel Domains/Suggest + React UI.
  * URL: /{company}/suggest → suggest.php
  */
-require_once __DIR__ . '/includes/functions.php';
+require_once dirname(__DIR__) . '/includes/functions.php';
 requireLogin();
 
 $userId = (int) ($_SESSION['user_id'] ?? 0);
@@ -70,7 +70,7 @@ $GLOBALS['ERP_SUGGEST_CONTEXT'] = [
 $GLOBALS['ERP_CONTEXT'] = $GLOBALS['ERP_SUGGEST_CONTEXT'];
 $GLOBALS['ERP_CONTEXT']['module'] = 'suggest';
 
-$laravelRoot = __DIR__ . '/erp-laravel';
+$laravelRoot = dirname(__DIR__) . '/erp-laravel';
 $laravelAutoload = $laravelRoot . '/vendor/autoload.php';
 
 $api = strtolower(trim((string) ($_GET['api'] ?? '')));

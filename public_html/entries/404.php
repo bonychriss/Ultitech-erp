@@ -1,6 +1,6 @@
 <?php
 
-require_once __DIR__ . '/includes/error_page_helpers.php';
+require_once dirname(__DIR__) . '/includes/error_page_helpers.php';
 
 $scriptDir = str_replace('\\', '/', dirname((string) ($_SERVER['SCRIPT_NAME'] ?? '')));
 if ($scriptDir === '/' || $scriptDir === '\\' || $scriptDir === '.') {
@@ -9,8 +9,8 @@ if ($scriptDir === '/' || $scriptDir === '\\' || $scriptDir === '.') {
     $homeUrl = rtrim($scriptDir, '/') . '/select-module.php';
 }
 
-if (is_file(__DIR__ . '/includes/functions.php')) {
-    require_once __DIR__ . '/includes/functions.php';
+if (is_file(dirname(__DIR__) . '/includes/functions.php')) {
+    require_once dirname(__DIR__) . '/includes/functions.php';
     if (function_exists('app_url')) {
         $homeUrl = app_url('/select-module.php');
     }

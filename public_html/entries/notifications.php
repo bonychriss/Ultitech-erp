@@ -5,7 +5,7 @@ declare(strict_types=1);
  * ERP entry for Notifications centre — erp-laravel Domains/Notifications + React UI.
  * URL: /notifications.php or /{company}/notifications.php
  */
-require_once __DIR__ . '/includes/functions.php';
+require_once dirname(__DIR__) . '/includes/functions.php';
 requireLogin();
 
 $userId = (int) ($_SESSION['user_id'] ?? 0);
@@ -50,7 +50,7 @@ $GLOBALS['ERP_NOTIFICATIONS_CONTEXT'] = [
 $GLOBALS['ERP_CONTEXT'] = $GLOBALS['ERP_NOTIFICATIONS_CONTEXT'];
 $GLOBALS['ERP_CONTEXT']['module'] = (string) ($_SESSION['active_module'] ?? 'attendance');
 
-$laravelRoot = __DIR__ . '/erp-laravel';
+$laravelRoot = dirname(__DIR__) . '/erp-laravel';
 $laravelAutoload = $laravelRoot . '/vendor/autoload.php';
 
 $laravelEnv = $laravelRoot . '/.env';

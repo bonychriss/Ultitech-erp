@@ -5,7 +5,7 @@ declare(strict_types=1);
  * ERP entry for Deliveries ? erp-laravel Domains/Deliveries + React UI.
  * Hub URL: /{company}/deliveries/hub?module=deliveries&company_slug=?
  */
-require_once __DIR__ . '/includes/functions.php';
+require_once dirname(__DIR__) . '/includes/functions.php';
 requireLogin();
 
 $userId = (int) ($_SESSION['user_id'] ?? 0);
@@ -50,7 +50,7 @@ $GLOBALS['ERP_DELIVERIES_CONTEXT'] = [
 $GLOBALS['ERP_CONTEXT'] = $GLOBALS['ERP_DELIVERIES_CONTEXT'];
 $GLOBALS['ERP_CONTEXT']['module'] = 'deliveries';
 
-$laravelRoot = __DIR__ . '/erp-laravel';
+$laravelRoot = dirname(__DIR__) . '/erp-laravel';
 $laravelAutoload = $laravelRoot . '/vendor/autoload.php';
 
 $laravelEnv = $laravelRoot . '/.env';

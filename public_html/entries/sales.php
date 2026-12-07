@@ -5,7 +5,7 @@ declare(strict_types=1);
  * ERP entry for Sales � full module via Laravel bridge + React desks.
  * URL: /{company}/sales[/{desk}] ? sales.php
  */
-require_once __DIR__ . '/includes/functions.php';
+require_once dirname(__DIR__) . '/includes/functions.php';
 requireLogin();
 
 $userId = (int) ($_SESSION['user_id'] ?? 0);
@@ -52,70 +52,70 @@ $GLOBALS['ERP_CONTEXT']['module'] = 'sales';
 
 /** @var array<string,string> $salesDeskEntries */
 $salesDeskEntries = [
-    'invoices' => __DIR__ . '/modules/sales/invoices/index.php',
-    'wrong-invoices' => __DIR__ . '/modules/sales/invoices/corrections.php',
-    'orders' => __DIR__ . '/modules/sales/orders/index.php',
-    'customers' => __DIR__ . '/modules/sales/customers/index.php',
-    'customer-performance' => __DIR__ . '/modules/sales/customer-performance/index.php',
-    'my-sales' => __DIR__ . '/modules/sales/my-sales/index.php',
-    'catalogue' => __DIR__ . '/modules/sales/catalogue.php',
-    'customer-catalogue' => __DIR__ . '/modules/sales/customers/catalogue.php',
-    'pricelist' => __DIR__ . '/modules/sales/pricelist.php',
-    'settings' => __DIR__ . '/modules/sales/settings/index.php',
-    'quotations' => __DIR__ . '/modules/sales/orders/create.php',
-    'quote-requests' => __DIR__ . '/modules/sales/quote-requests/index.php',
-    'quote-create' => __DIR__ . '/modules/sales/orders/create.php',
-    'quote-create-spare' => __DIR__ . '/modules/sales/orders/create.php',
-    'quote-create-truck' => __DIR__ . '/modules/sales/orders/create.php',
-    'invoice-create' => __DIR__ . '/modules/sales/invoices/create.php',
-    'order-view' => __DIR__ . '/modules/sales/orders/view.php',
-    'invoice-view' => __DIR__ . '/modules/sales/invoices/view.php',
-    'invoice-edit' => __DIR__ . '/modules/sales/invoices/edit.php',
-    'quote-edit' => __DIR__ . '/modules/sales/orders/edit.php',
-    'payment-create' => __DIR__ . '/modules/sales/payments/create.php',
-    'print-order' => __DIR__ . '/modules/sales/orders/print.php',
-    'print-invoice' => __DIR__ . '/modules/sales/invoices/print.php',
-    'send-doc' => __DIR__ . '/modules/sales/send_doc.php',
-    'products-view' => __DIR__ . '/modules/sales/products_view.php',
-    'admin-targets' => __DIR__ . '/modules/sales/admin/targets.php',
-    'admin-reassign' => __DIR__ . '/modules/sales/admin/reassign-sales.php',
-    'delivery-note' => __DIR__ . '/modules/sales/orders/delivery_note.php',
+    'invoices' => dirname(__DIR__) . '/modules/sales/invoices/index.php',
+    'wrong-invoices' => dirname(__DIR__) . '/modules/sales/invoices/corrections.php',
+    'orders' => dirname(__DIR__) . '/modules/sales/orders/index.php',
+    'customers' => dirname(__DIR__) . '/modules/sales/customers/index.php',
+    'customer-performance' => dirname(__DIR__) . '/modules/sales/customer-performance/index.php',
+    'my-sales' => dirname(__DIR__) . '/modules/sales/my-sales/index.php',
+    'catalogue' => dirname(__DIR__) . '/modules/sales/catalogue.php',
+    'customer-catalogue' => dirname(__DIR__) . '/modules/sales/customers/catalogue.php',
+    'pricelist' => dirname(__DIR__) . '/modules/sales/pricelist.php',
+    'settings' => dirname(__DIR__) . '/modules/sales/settings/index.php',
+    'quotations' => dirname(__DIR__) . '/modules/sales/orders/create.php',
+    'quote-requests' => dirname(__DIR__) . '/modules/sales/quote-requests/index.php',
+    'quote-create' => dirname(__DIR__) . '/modules/sales/orders/create.php',
+    'quote-create-spare' => dirname(__DIR__) . '/modules/sales/orders/create.php',
+    'quote-create-truck' => dirname(__DIR__) . '/modules/sales/orders/create.php',
+    'invoice-create' => dirname(__DIR__) . '/modules/sales/invoices/create.php',
+    'order-view' => dirname(__DIR__) . '/modules/sales/orders/view.php',
+    'invoice-view' => dirname(__DIR__) . '/modules/sales/invoices/view.php',
+    'invoice-edit' => dirname(__DIR__) . '/modules/sales/invoices/edit.php',
+    'quote-edit' => dirname(__DIR__) . '/modules/sales/orders/edit.php',
+    'payment-create' => dirname(__DIR__) . '/modules/sales/payments/create.php',
+    'print-order' => dirname(__DIR__) . '/modules/sales/orders/print.php',
+    'print-invoice' => dirname(__DIR__) . '/modules/sales/invoices/print.php',
+    'send-doc' => dirname(__DIR__) . '/modules/sales/send_doc.php',
+    'products-view' => dirname(__DIR__) . '/modules/sales/products_view.php',
+    'admin-targets' => dirname(__DIR__) . '/modules/sales/admin/targets.php',
+    'admin-reassign' => dirname(__DIR__) . '/modules/sales/admin/reassign-sales.php',
+    'delivery-note' => dirname(__DIR__) . '/modules/sales/orders/delivery_note.php',
 ];
 
 /** @var array<string,string> $salesDeskApiFiles */
 $salesDeskApiFiles = [
-    'statistics' => __DIR__ . '/modules/sales/dashboard/api/statistics.php',
-    'dashboard' => __DIR__ . '/modules/sales/dashboard/api/init.php',
-    'init' => __DIR__ . '/modules/sales/dashboard/api/init.php',
-    'my-sales' => __DIR__ . '/modules/sales/my-sales/api/init.php',
-    'invoices' => __DIR__ . '/modules/sales/invoices/api/list-init.php',
-    'orders' => __DIR__ . '/modules/sales/orders/api/sales-orders-init.php',
-    'customers' => __DIR__ . '/modules/sales/customers/api/index-init.php',
-    'catalogue' => __DIR__ . '/modules/sales/catalogue-ui/api/init.php',
-    'pricelist' => __DIR__ . '/modules/sales/pricelist/api/init.php',
-    'settings' => __DIR__ . '/modules/sales/settings/api/init.php',
-    'quotations' => __DIR__ . '/modules/sales/orders/api/init.php',
-    'quote-requests' => __DIR__ . '/modules/sales/quote-requests/api/init.php',
-    'create-init' => __DIR__ . '/modules/sales/invoices/api/create-init.php',
-    'create-quote' => __DIR__ . '/modules/sales/invoices/api/create-quote.php',
-    'create-invoice' => __DIR__ . '/modules/sales/invoices/api/create-invoice.php',
-    'create-quick-product' => __DIR__ . '/modules/sales/invoices/api/create-quick-product.php',
-    'order-view-init' => __DIR__ . '/modules/sales/orders/api/view-init.php',
-    'order-view-status' => __DIR__ . '/modules/sales/orders/api/view-status.php',
-    'invoice-view-init' => __DIR__ . '/modules/sales/invoices/api/view-init.php',
-    'quote-edit-init' => __DIR__ . '/modules/sales/invoices/api/quote-edit-init.php',
-    'quote-edit-save' => __DIR__ . '/modules/sales/invoices/api/quote-edit-save.php',
-    'invoice-edit-init' => __DIR__ . '/modules/sales/invoices/api/invoice-edit-init.php',
-    'invoice-edit-save' => __DIR__ . '/modules/sales/invoices/api/invoice-edit-save.php',
-    'convert-invoice' => __DIR__ . '/modules/sales/orders/api/convert-invoice.php',
-    'exchange-rate' => __DIR__ . '/modules/sales/payments/exchange_rate.php',
+    'statistics' => dirname(__DIR__) . '/modules/sales/dashboard/api/statistics.php',
+    'dashboard' => dirname(__DIR__) . '/modules/sales/dashboard/api/init.php',
+    'init' => dirname(__DIR__) . '/modules/sales/dashboard/api/init.php',
+    'my-sales' => dirname(__DIR__) . '/modules/sales/my-sales/api/init.php',
+    'invoices' => dirname(__DIR__) . '/modules/sales/invoices/api/list-init.php',
+    'orders' => dirname(__DIR__) . '/modules/sales/orders/api/sales-orders-init.php',
+    'customers' => dirname(__DIR__) . '/modules/sales/customers/api/index-init.php',
+    'catalogue' => dirname(__DIR__) . '/modules/sales/catalogue-ui/api/init.php',
+    'pricelist' => dirname(__DIR__) . '/modules/sales/pricelist/api/init.php',
+    'settings' => dirname(__DIR__) . '/modules/sales/settings/api/init.php',
+    'quotations' => dirname(__DIR__) . '/modules/sales/orders/api/init.php',
+    'quote-requests' => dirname(__DIR__) . '/modules/sales/quote-requests/api/init.php',
+    'create-init' => dirname(__DIR__) . '/modules/sales/invoices/api/create-init.php',
+    'create-quote' => dirname(__DIR__) . '/modules/sales/invoices/api/create-quote.php',
+    'create-invoice' => dirname(__DIR__) . '/modules/sales/invoices/api/create-invoice.php',
+    'create-quick-product' => dirname(__DIR__) . '/modules/sales/invoices/api/create-quick-product.php',
+    'order-view-init' => dirname(__DIR__) . '/modules/sales/orders/api/view-init.php',
+    'order-view-status' => dirname(__DIR__) . '/modules/sales/orders/api/view-status.php',
+    'invoice-view-init' => dirname(__DIR__) . '/modules/sales/invoices/api/view-init.php',
+    'quote-edit-init' => dirname(__DIR__) . '/modules/sales/invoices/api/quote-edit-init.php',
+    'quote-edit-save' => dirname(__DIR__) . '/modules/sales/invoices/api/quote-edit-save.php',
+    'invoice-edit-init' => dirname(__DIR__) . '/modules/sales/invoices/api/invoice-edit-init.php',
+    'invoice-edit-save' => dirname(__DIR__) . '/modules/sales/invoices/api/invoice-edit-save.php',
+    'convert-invoice' => dirname(__DIR__) . '/modules/sales/orders/api/convert-invoice.php',
+    'exchange-rate' => dirname(__DIR__) . '/modules/sales/payments/exchange_rate.php',
 ];
 
 $api = strtolower(trim((string) ($_GET['api'] ?? '')));
 $desk = strtolower(trim((string) ($_GET['desk'] ?? '')));
 
 if ($api !== '') {
-    $laravelRoot = __DIR__ . '/erp-laravel';
+    $laravelRoot = dirname(__DIR__) . '/erp-laravel';
     $laravelAutoload = $laravelRoot . '/vendor/autoload.php';
     if (!is_file($laravelAutoload)) {
         header('Content-Type: application/json; charset=utf-8');
@@ -178,7 +178,7 @@ if (!isset($_GET['module']) || (string) $_GET['module'] === '') {
     $_GET['module'] = 'sales';
 }
 
-$laravelRoot = __DIR__ . '/erp-laravel';
+$laravelRoot = dirname(__DIR__) . '/erp-laravel';
 $laravelEnv = $laravelRoot . '/.env';
 $laravelEnvExample = $laravelRoot . '/.env.example';
 if (!is_file($laravelEnv) && is_file($laravelEnvExample)) {

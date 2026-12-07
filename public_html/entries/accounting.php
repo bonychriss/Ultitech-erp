@@ -2,10 +2,11 @@
 declare(strict_types=1);
 
 /**
- * ERP entry for Attendance — erp-laravel Domains/Attendance + React UI.
- * URL: /{company}/attendance/?module=attendance&company_slug=…
+ * ERP entry for Accounting ï¿½ erp-laravel Domains/Accounting + React hub.
+ * URL: /{company}/accounting or /{company}/modules/accounting/index ? accounting.php
  */
-require_once __DIR__ . '/includes/functions.php';
+require_once dirname(__DIR__) . '/includes/functions.php';
+require_once dirname(__DIR__) . '/includes/ultitech_accounting_bridge.php';
 requireLogin();
 
 $userId = (int) ($_SESSION['user_id'] ?? 0);
@@ -15,9 +16,26 @@ if ($userId <= 0) {
 }
 
 if (!isset($_GET['module']) || (string) $_GET['module'] === '') {
-    $_GET['module'] = 'attendance';
+    $_GET['module'] = 'accounting';
 }
-$_SESSION['active_module'] = 'attendance';
+$_SESSION['active_module'] = 'accounting';
+
+// Upgrade path: when new Accounting is primary, open it by default (classic via ?engine=classic).
+$engine = strtolower(trim((string) ($_GET['engine'] ?? '')));
+if ($engine !== 'classic' && ultitech_accounting_mode() === 'primary') {
+    header('Location: ' . ultitech_accounting_bridge_path());
+    exit;
+}
+
+if (!(function_exists('isAdmin') && isAdmin()) && !(function_exists('isFinance') && isFinance())) {
+    $_SESSION['error'] = 'Access denied.';
+    $slug = trim((string) ($_SESSION['company_slug'] ?? ''));
+    $dest = $slug !== '' && function_exists('company_url')
+        ? company_url('select-module', $slug)
+        : app_url('/select-module.php');
+    header('Location: ' . $dest);
+    exit;
+}
 
 $slug = trim((string) ($_SESSION['company_slug'] ?? (function_exists('getRequestedCompanySlug') ? getRequestedCompanySlug() : '')));
 if ($slug === '' && function_exists('getRequestedCompanySlug')) {
@@ -37,25 +55,27 @@ try {
     $dbName = '';
 }
 
-$attendancePublicUrl = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off' ? 'https' : 'http')
+$publicUrl = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off' ? 'https' : 'http')
     . '://' . ($_SERVER['HTTP_HOST'] ?? 'localhost')
-    . (string) ($_SERVER['REQUEST_URI'] ?? '/attendance.php');
-$attendancePublicUrl = strtok($attendancePublicUrl, '?') ?: $attendancePublicUrl;
+    . (string) ($_SERVER['REQUEST_URI'] ?? '/accounting.php');
+$publicUrl = strtok($publicUrl, '?') ?: $publicUrl;
 
-$GLOBALS['ERP_ATTENDANCE_CONTEXT'] = [
+$GLOBALS['ERP_ACCOUNTING_CONTEXT'] = [
     'user_id' => $userId,
     'full_name' => (string) ($_SESSION['full_name'] ?? ''),
     'company_id' => (int) ($_SESSION['company_id'] ?? 0),
     'company_slug' => $slug,
     'back_url' => $backUrl,
-    'attendance_url' => $attendancePublicUrl,
+    'accounting_url' => $publicUrl,
     'app_root' => rtrim((string) (function_exists('app_url') ? app_url('/') : '/public_html'), '/'),
     'db_name' => $dbName !== '' ? $dbName : (defined('DB_NAME') ? (string) DB_NAME : ''),
+    'is_admin' => function_exists('isAdmin') && isAdmin(),
+    'is_finance' => function_exists('isFinance') && isFinance(),
 ];
-$GLOBALS['ERP_CONTEXT'] = $GLOBALS['ERP_ATTENDANCE_CONTEXT'];
-$GLOBALS['ERP_CONTEXT']['module'] = 'attendance';
+$GLOBALS['ERP_CONTEXT'] = $GLOBALS['ERP_ACCOUNTING_CONTEXT'];
+$GLOBALS['ERP_CONTEXT']['module'] = 'accounting';
 
-$laravelRoot = __DIR__ . '/erp-laravel';
+$laravelRoot = dirname(__DIR__) . '/erp-laravel';
 $laravelAutoload = $laravelRoot . '/vendor/autoload.php';
 
 $laravelEnv = $laravelRoot . '/.env';
@@ -73,27 +93,7 @@ if (!is_file($laravelAutoload)) {
     exit;
 }
 
-$desk = strtolower(trim((string) ($_GET['desk'] ?? '')));
-if ($desk === 'analytics' || $desk === 'stats') {
-    $GLOBALS['ERP_ROUTE'] = '/attendance/analytics';
-    $GLOBALS['ERP_ATTENDANCE_ROUTE'] = '/attendance/analytics';
-    require $laravelRoot . '/bootstrap/erp-bridge.php';
-    exit;
-}
-if ($desk === 'overtime' || $desk === 'ot') {
-    $GLOBALS['ERP_ROUTE'] = '/attendance/overtime';
-    $GLOBALS['ERP_ATTENDANCE_ROUTE'] = '/attendance/overtime';
-    require $laravelRoot . '/bootstrap/erp-bridge.php';
-    exit;
-}
-if ($desk === 'logs' || $desk === 'log') {
-    $GLOBALS['ERP_ROUTE'] = '/attendance/logs';
-    $GLOBALS['ERP_ATTENDANCE_ROUTE'] = '/attendance/logs';
-    require $laravelRoot . '/bootstrap/erp-bridge.php';
-    exit;
-}
-
-$GLOBALS['ERP_ROUTE'] = '/attendance';
-$GLOBALS['ERP_ATTENDANCE_ROUTE'] = '/attendance';
+$GLOBALS['ERP_ROUTE'] = '/accounting';
+$GLOBALS['ERP_ACCOUNTING_ROUTE'] = '/accounting';
 require $laravelRoot . '/bootstrap/erp-bridge.php';
 exit;

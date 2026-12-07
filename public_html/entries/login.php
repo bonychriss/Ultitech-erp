@@ -3,7 +3,7 @@ if (!defined('ERP_SKIP_SYSTEM_FONT_OB')) {
     define('ERP_SKIP_SYSTEM_FONT_OB', true);
 }
 // Load shared bootstrap (starts session, sets cookie params, DB, etc.) before any output
-require_once __DIR__ . '/includes/functions.php';
+require_once dirname(__DIR__) . '/includes/functions.php';
 
 unset($_SESSION['login_pending_confirmation']);
 
@@ -198,9 +198,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-require_once __DIR__ . '/login-ui/lib.php';
+require_once dirname(__DIR__) . '/login-ui/lib.php';
 
-$loginIllustrationPath = __DIR__ . '/assets/images/signin-image.jpg';
+$loginIllustrationPath = dirname(__DIR__) . '/assets/images/signin-image.jpg';
 $loginIllustrationVer = is_file($loginIllustrationPath) ? (int) filemtime($loginIllustrationPath) : time();
 $loginIllustrationHref = function_exists('app_url')
     ? app_url('/assets/images/signin-image.jpg')
@@ -251,8 +251,8 @@ $loginConfig = [
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title><?= h($loginTitle) ?></title>
-    <?php require_once __DIR__ . '/includes/partials/favicon.php'; echo erp_favicon_tags(); ?>
-    <?php require_once __DIR__ . '/includes/partials/seo.php'; echo erp_seo_tags([
+    <?php require_once dirname(__DIR__) . '/includes/partials/favicon.php'; echo erp_favicon_tags(); ?>
+    <?php require_once dirname(__DIR__) . '/includes/partials/seo.php'; echo erp_seo_tags([
         'title' => 'Sign in | UltiTech ERP',
         'description' => 'Sign in to your company\'s UltiTech ERP workspace to manage sales, stock, payroll, expenses and reports.',
         'path' => '/login.php',

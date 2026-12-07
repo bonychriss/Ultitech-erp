@@ -1,6 +1,6 @@
 <?php
 // Load shared functions (starts session via config.php)
-@require_once __DIR__ . '/includes/functions.php';
+@require_once dirname(__DIR__) . '/includes/functions.php';
 
 // Capture company slug before destroying session
 $companySlug = trim((string)($_SESSION['company_slug'] ?? ''));

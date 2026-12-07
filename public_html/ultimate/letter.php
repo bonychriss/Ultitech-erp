@@ -9,4 +9,4 @@ if (!isset($_GET['module']) || (string) $_GET['module'] === '') {
     $_GET['module'] = 'letter';
 }
 
-require dirname(__DIR__) . DIRECTORY_SEPARATOR . 'letter.php';
+require dirname(__DIR__) . DIRECTORY_SEPARATOR . 'entries' . DIRECTORY_SEPARATOR . 'letter.php';

@@ -10,4 +10,4 @@ if (!isset($_GET['module']) || (string) $_GET['module'] === '') {
     $_GET['module'] = 'payroll';
 }
 
-require dirname(__DIR__) . DIRECTORY_SEPARATOR . 'payroll.php';
+require dirname(__DIR__) . DIRECTORY_SEPARATOR . 'entries' . DIRECTORY_SEPARATOR . 'payroll.php';

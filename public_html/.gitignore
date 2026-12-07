@@ -106,24 +106,39 @@ scripts/maintenance/update_live_db.php
 scripts/maintenance/db_dump.php
 
 # Non-app clutter (keep local, do not publish)
-/[0-9]/
-/3D/
-/3d design/
-/aceAI/
-/Installing Documents/
-/REVENUE MODULE images/
-/background images/
-/BALANCES/
-/Sidebar/
-/_backups/
-/king/
-/ommy/
-/remix/
-/sales_update_pkg/
-/upload_pkg/
-/erp_deployment_package/
-/stock_legacy_backup/
-/cloud_erp/
-/voice manuals/
-/New folder/
-/sales rdm/*.xlsx
+3/
+5/
+6/
+7/
+9/
+10/
+11/
+12/
+13/
+14/
+16/
+37/
+38/
+39/
+40/
+3D/
+3d design/
+aceAI/
+Installing Documents/
+REVENUE MODULE images/
+background images/
+BALANCES/
+Sidebar/
+_backups/
+king/
+ommy/
+remix/
+sales_update_pkg/
+upload_pkg/
+erp_deployment_package/
+stock_legacy_backup/
+cloud_erp/
+voice manuals/
+New folder/
+sales rdm/*.xlsx
+wallpapers/

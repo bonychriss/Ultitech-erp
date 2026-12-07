@@ -1,4 +1,4 @@
-# StackCP / 20i: run site on PHP 8.2+ (erp-laravel / Laravel 12 requires >= 8.2)
+﻿# StackCP / 20i: run site on PHP 8.2+ (erp-laravel / Laravel 12 requires >= 8.2)
 #+PHPVersion
 #="php82"
 AddHandler x-httpd-php82 .php
@@ -10,7 +10,7 @@ RewriteEngine On
 RewriteCond %{HTTP:Authorization} .
 RewriteRule ^ - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
 
-# StackCP panel path in browser is NOT the public site URL — redirect to domain root
+# StackCP panel path in browser is NOT the public site URL â€” redirect to domain root
 RewriteCond %{REQUEST_URI} ^/home/sites/ [NC]
 RewriteRule ^home/sites/.*/public_html/(.*)$ /$1 [R=302,L,QSD]
 
@@ -44,16 +44,37 @@ RewriteRule ^attendance/api/[^/]+\.php$ - [L,NC]
 RewriteCond %{REQUEST_FILENAME} -f
 RewriteRule ^view-voucher-ui/api/send-to-payables\.php$ - [L,NC]
 
-# /{company_slug}/attendance/api/*.php → shared Attendance API
+# /{company_slug}/attendance/api/*.php â†’ shared Attendance API
 RewriteCond %{REQUEST_URI} !^/home/ [NC]
 RewriteRule ^([A-Za-z0-9-]+)/attendance/api/([^/]+\.php)$ attendance/api/$2?company_slug=$1 [QSA,L,NC]
 
-# /{company_slug}/api/*.php → root api (physical /{slug}/ folder blocks the generic proxy)
+# /{company_slug}/api/*.php â†’ root api (physical /{slug}/ folder blocks the generic proxy)
 RewriteCond %{REQUEST_URI} !^/home/ [NC]
 RewriteCond %{REQUEST_FILENAME} !-f
 RewriteRule ^([A-Za-z0-9-]+)/api/([^/]+\.php)$ api/$2?company_slug=$1 [QSA,L,NC]
 
 # Company slug routing (single codebase, no subdomains)
+# Root pages moved into /pages (keep URLs stable via page-router.php)
+RewriteCond %{REQUEST_URI} !^/home/ [NC]
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{DOCUMENT_ROOT}/pages/$1 -f
+RewriteRule ^([^/]+\.php)$ page-router.php?__page=$1 [QSA,L,NC]
+RewriteCond %{REQUEST_URI} !^/home/ [NC]
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{DOCUMENT_ROOT}/public_html/pages/$1 -f
+RewriteRule ^([^/]+\.php)$ page-router.php?__page=$1 [QSA,L,NC]
+
+# /{company_slug}/{file}.php → pages/{file}.php when not a physical root file
+RewriteCond %{REQUEST_URI} !^/home/ [NC]
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteCond %{DOCUMENT_ROOT}/pages/$2 -f
+RewriteRule ^([A-Za-z0-9-]+)/([^/]+\.php)$ page-router.php?company_slug=$1&__page=$2 [QSA,L,NC]
+RewriteCond %{REQUEST_URI} !^/home/ [NC]
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteCond %{DOCUMENT_ROOT}/public_html/pages/$2 -f
+RewriteRule ^([A-Za-z0-9-]+)/([^/]+\.php)$ page-router.php?company_slug=$1&__page=$2 [QSA,L,NC]
 # General Tenant Proxy: /{company_slug}/{file}.php -> {file}.php?company_slug={company_slug}
 RewriteCond %{REQUEST_URI} !^/home/ [NC]
 RewriteCond %{REQUEST_FILENAME} !-f
@@ -82,7 +103,7 @@ RewriteRule ^([A-Za-z0-9-]+)/select-module/?$ select-module.php?company_slug=$1 
 # /{company_slug}/suggest (must be explicit: physical /ultimate/ dir breaks the generic !-d proxy)
 RewriteCond %{REQUEST_URI} !^/home/ [NC]
 RewriteRule ^([A-Za-z0-9-]+)/suggest/?$ suggest.php?company_slug=$1 [QSA,L,NC]
-# /{company_slug}/payroll → Laravel+React payroll desk
+# /{company_slug}/payroll â†’ Laravel+React payroll desk
 RewriteCond %{REQUEST_URI} !^/home/ [NC]
 RewriteRule ^([A-Za-z0-9-]+)/payroll/?$ payroll.php?company_slug=$1&module=payroll [QSA,L,NC]
 RewriteCond %{REQUEST_URI} !^/home/ [NC]
@@ -97,7 +118,7 @@ RewriteCond %{REQUEST_URI} !^/home/ [NC]
 RewriteRule ^([A-Za-z0-9-]+)/modules/payroll/settings\.php$ payroll.php?company_slug=$1&module=payroll&desk=settings [QSA,L,NC]
 RewriteCond %{REQUEST_URI} !^/home/ [NC]
 RewriteRule ^([A-Za-z0-9-]+)/modules/payroll/my_payslips\.php$ payroll.php?company_slug=$1&module=payroll&desk=my-payslips [QSA,L,NC]
-# /{company_slug}/website → Website module
+# /{company_slug}/website â†’ Website module
 RewriteCond %{REQUEST_URI} !^/home/ [NC]
 RewriteRule ^([A-Za-z0-9-]+)/website/quotes/?$ website.php?company_slug=$1&module=website&view=quotes [QSA,L,NC]
 RewriteCond %{REQUEST_URI} !^/home/ [NC]
@@ -114,7 +135,7 @@ RewriteCond %{REQUEST_URI} !^/home/ [NC]
 RewriteRule ^([A-Za-z0-9-]+)/modules/website/index(\.php)?$ website.php?company_slug=$1&module=website [QSA,L,NC]
 RewriteCond %{REQUEST_URI} !^/home/ [NC]
 RewriteRule ^([A-Za-z0-9-]+)/stock/web-services/?$ website.php?company_slug=$1&module=website [QSA,L,NC]
-# /{company_slug}/letter → Laravel+React letter desk
+# /{company_slug}/letter â†’ Laravel+React letter desk
 RewriteCond %{REQUEST_URI} !^/home/ [NC]
 RewriteRule ^([A-Za-z0-9-]+)/letter/?$ letter.php?company_slug=$1&module=letter [QSA,L,NC]
 RewriteCond %{REQUEST_URI} !^/home/ [NC]
@@ -139,7 +160,7 @@ RewriteRule ^([A-Za-z0-9-]+)/attendance/?$ attendance/index.php?module=attendanc
 # /{company_slug}/register
 RewriteCond %{REQUEST_URI} !^/home/ [NC]
 RewriteRule ^([A-Za-z0-9-]+)/register/?$ register.php?company_slug=$1 [QSA,L,NC]
-# /{company_slug}/sales → Laravel+React sales desk
+# /{company_slug}/sales â†’ Laravel+React sales desk
 RewriteCond %{REQUEST_URI} !^/home/ [NC]
 RewriteRule ^([A-Za-z0-9-]+)/sales/?$ sales.php?company_slug=$1 [QSA,L,NC]
 # Compatibility aliases: if legacy/live sales router doesn't recognize
@@ -162,7 +183,7 @@ RewriteCond %{REQUEST_URI} !^/home/ [NC]
 RewriteRule ^([A-Za-z0-9-]+)/sales/print/(order|invoice)/([0-9]+)/?$ sales.php?company_slug=$1&desk=print-$2&id=$3 [QSA,L,NC]
 RewriteCond %{REQUEST_URI} !^/home/ [NC]
 RewriteRule ^([A-Za-z0-9-]+)/sales/print/(order|invoice)/?$ sales.php?company_slug=$1&desk=print-$2 [QSA,L,NC]
-# /{company_slug}/stock → erp-laravel Domains/Stock (stock.php)
+# /{company_slug}/stock â†’ erp-laravel Domains/Stock (stock.php)
 RewriteCond %{REQUEST_URI} !^/home/ [NC]
 RewriteRule ^([A-Za-z0-9-]+)/stock/?$ stock.php?module=stocks&company_slug=$1 [QSA,L,NC]
 # /{company_slug}/stock/{desk}
@@ -180,7 +201,7 @@ RewriteRule ^([A-Za-z0-9-]+)/stock/shipment/([0-9]+)/?$ stock.php?module=stocks&
 # /{company_slug}/stock/supplier/{id}
 RewriteCond %{REQUEST_URI} !^/home/ [NC]
 RewriteRule ^([A-Za-z0-9-]+)/stock/supplier/([0-9]+)/?$ stock.php?module=stocks&company_slug=$1&desk=supplier-view&id=$2 [QSA,L,NC]
-# Legacy /{slug}/stock/modules/... → desks
+# Legacy /{slug}/stock/modules/... â†’ desks
 RewriteCond %{REQUEST_URI} !^/home/ [NC]
 RewriteRule ^([A-Za-z0-9-]+)/stock/modules/products/add\.php$ stock.php?module=stocks&company_slug=$1&desk=product-create [QSA,L,NC]
 RewriteCond %{REQUEST_URI} !^/home/ [NC]
@@ -216,7 +237,7 @@ RewriteCond %{REQUEST_URI} !^/home/ [NC]
 RewriteRule ^([A-Za-z0-9-]+)/todo/?$ todo/index.php?module=todo&company_slug=$1 [QSA,L,NC]
 RewriteCond %{REQUEST_URI} !^/home/ [NC]
 RewriteRule ^([A-Za-z0-9-]+)/todo/index/?$ todo/index.php?module=todo&company_slug=$1 [QSA,L,NC]
-# /{company_slug}/weekly_tasks (Performance) — explicit for physical company dirs + extensionless
+# /{company_slug}/weekly_tasks (Performance) â€” explicit for physical company dirs + extensionless
 RewriteCond %{REQUEST_URI} !^/home/ [NC]
 RewriteRule ^([A-Za-z0-9-]+)/weekly_tasks/?$ weekly_tasks/index.php?module=tasks&company_slug=$1 [QSA,L,NC]
 RewriteCond %{REQUEST_URI} !^/home/ [NC]
@@ -235,13 +256,13 @@ RewriteCond %{REQUEST_URI} !^/home/ [NC]
 RewriteRule ^([A-Za-z0-9-]+)/payment-vouchers/?$ admin/all-vouchers.php?module=voucher&company_slug=$1 [QSA,L,NC]
 # /{company_slug}/revenue
 RewriteCond %{REQUEST_URI} !^/home/ [NC]
-RewriteRule ^([A-Za-z0-9-]+)/revenue/?$ revenue_entries.php?module=revenue&company_slug=$1 [QSA,L,NC]
+RewriteRule ^([A-Za-z0-9-]+)/revenue/?$ page-router.php?company_slug=$1&module=revenue&__page=revenue.php [QSA,L,NC]
 RewriteCond %{REQUEST_URI} !^/home/ [NC]
-RewriteRule ^([A-Za-z0-9-]+)/revenue_entries/?$ revenue_entries.php?module=revenue&company_slug=$1 [QSA,L,NC]
+RewriteRule ^([A-Za-z0-9-]+)/revenue_entries/?$ page-router.php?company_slug=$1&module=revenue&__page=revenue_entries.php [QSA,L,NC]
 RewriteCond %{REQUEST_URI} !^/home/ [NC]
-RewriteRule ^([A-Za-z0-9-]+)/revenue_create/?$ revenue_entries.php?module=revenue&desk=create&company_slug=$1 [QSA,L,NC]
+RewriteRule ^([A-Za-z0-9-]+)/revenue_create/?$ page-router.php?company_slug=$1&module=revenue&desk=create&__page=revenue_create.php [QSA,L,NC]
 RewriteCond %{REQUEST_URI} !^/home/ [NC]
-RewriteRule ^([A-Za-z0-9-]+)/revenue_import/?$ revenue_entries.php?module=revenue&desk=import&company_slug=$1 [QSA,L,NC]
+RewriteRule ^([A-Za-z0-9-]+)/revenue_import/?$ page-router.php?company_slug=$1&module=revenue&desk=import&__page=revenue_import.php [QSA,L,NC]
 # /{company_slug}/customer_statement (explicit: physical /ultimate/ breaks generic !-d proxy)
 RewriteCond %{REQUEST_URI} !^/home/ [NC]
 RewriteRule ^([A-Za-z0-9-]+)/customer_statement/?$ customer_statement/index.php?company_slug=$1 [QSA,L,NC]
@@ -268,6 +289,18 @@ RewriteCond %{REQUEST_FILENAME} -f [OR]
 RewriteCond %{REQUEST_FILENAME} -d
 RewriteRule ^ - [L]
 
+
+# Extensionless → /pages/{name}.php via router
+RewriteCond %{REQUEST_URI} !^/home/ [NC]
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteCond %{DOCUMENT_ROOT}/pages/$1.php -f
+RewriteRule ^([^/]+)/?$ page-router.php?__page=$1.php [QSA,L,NC]
+RewriteCond %{REQUEST_URI} !^/home/ [NC]
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteCond %{DOCUMENT_ROOT}/pages/$2.php -f
+RewriteRule ^([A-Za-z0-9-]+)/([^/]+)/?$ page-router.php?company_slug=$1&__page=$2.php [QSA,L,NC]
 # Add .php extension if file exists (for extensionless URLs)
 RewriteCond %{REQUEST_FILENAME} !-d
 RewriteCond %{REQUEST_FILENAME}\.php -f

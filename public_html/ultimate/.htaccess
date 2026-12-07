@@ -1,4 +1,4 @@
-RewriteEngine On
+﻿RewriteEngine On
 
 # Physical /ultimate/ directory: pretty-URL aliases for company "ultimate" only.
 # Parent .htaccess tenant rules do not apply once Apache is inside this real folder.
@@ -7,14 +7,14 @@ RewriteEngine On
 RewriteRule ^wallpapers/(.+)$ ../wallpapers/$1 [L,QSA]
 RewriteRule ^assets/att-lock/(.+)$ ../assets/att-lock/$1 [L,QSA]
 
-# Root API scripts (coach, notifications, etc.) — no physical ultimate/api/
+# Root API scripts (coach, notifications, etc.) â€” no physical ultimate/api/
 RewriteRule ^api/([^/]+\.php)$ ../api/$1?company_slug=ultimate [L,QSA,NC]
 # Shared root scripts used by chatbot / call (must not 404 under /ultimate/)
 RewriteRule ^webrtc_call\.php$ ../webrtc_call.php [L,QSA]
 RewriteRule ^chatbot_call_users\.php$ ../chatbot_call_users.php [L,QSA]
 RewriteRule ^chatbot_api\.php$ ../chatbot_api.php [L,QSA]
 
-# Sales Statistics → the sales dashboard React statistics view
+# Sales Statistics â†’ the sales dashboard React statistics view
 RewriteRule ^sales/statistics/?$ sales.php?company_slug=ultimate&desk=statistics&module=sales [L,QSA,NC]
 
 RewriteRule ^login/?$ login.php [L,QSA,NC]
@@ -23,35 +23,35 @@ RewriteRule ^select-module/?$ select-module.php [L,QSA,NC]
 RewriteRule ^suggest/?$ suggest.php [L,QSA,NC]
 RewriteRule ^payroll/?$ payroll.php [L,QSA,NC]
 RewriteRule ^payroll/(run-payroll|edit-payslip|payslip|settings|my-payslips)/?$ payroll.php?desk=$1 [L,QSA,NC]
-# Attendance → Laravel + React clock desk
+# Attendance â†’ Laravel + React clock desk
 RewriteRule ^attendance/?$ attendance/index.php?module=attendance [L,QSA,NC]
 RewriteRule ^attendance/index(\.php)?/?$ attendance/index.php?module=attendance [L,QSA,NC]
 # Clock-in and other attendance APIs live in parent attendance/, not under this folder.
 RewriteCond %{REQUEST_FILENAME} !-f
 RewriteRule ^attendance/(.+)$ ../attendance/$1?company_slug=ultimate&module=attendance [L,QSA]
 
-# Notifications centre → Laravel + React (physical notifications.php stub)
+# Notifications centre â†’ Laravel + React (physical notifications.php stub)
 RewriteRule ^notifications/?$ notifications.php [L,QSA,NC]
 
-# To Do List → physical stubs under ultimate/todo/ (extensionless index)
+# To Do List â†’ physical stubs under ultimate/todo/ (extensionless index)
 RewriteRule ^todo/?$ todo/index.php?module=todo&company_slug=ultimate [L,QSA,NC]
 RewriteRule ^todo/index(\.php)?/?$ todo/index.php?module=todo&company_slug=ultimate [L,QSA,NC]
 RewriteRule ^todo/weekly_mission(\.php)?/?$ todo/weekly_mission.php?module=todo&company_slug=ultimate [L,QSA,NC]
-# Missing todo/* under ultimate/todo/ → parent todo/ (APIs, assets)
+# Missing todo/* under ultimate/todo/ â†’ parent todo/ (APIs, assets)
 RewriteCond %{REQUEST_FILENAME} !-f
 RewriteRule ^todo/(.+)$ ../todo/$1?company_slug=ultimate&module=todo [L,QSA]
 
-# Deliveries → hub (module launcher) + React logistics desk
+# Deliveries â†’ hub (module launcher) + React logistics desk
 RewriteRule ^deliveries/?$ deliveries/hub.php?module=deliveries [L,QSA,NC]
 RewriteRule ^deliveries/hub(\.php)?/?$ deliveries/hub.php?module=deliveries [L,QSA,NC]
 RewriteRule ^deliveries/index(\.php)?/?$ deliveries/index.php?module=deliveries [L,QSA,NC]
 RewriteCond %{REQUEST_FILENAME} !-f
 RewriteCond %{REQUEST_FILENAME} !-d
 RewriteRule ^deliveries/([^./]+)/?$ deliveries/$1.php [L,QSA,NC]
-# Missing deliveries/* under ultimate/deliveries/ → parent deliveries/ (stops Oops 404s)
+# Missing deliveries/* under ultimate/deliveries/ â†’ parent deliveries/ (stops Oops 404s)
 RewriteCond %{REQUEST_FILENAME} !-f
 RewriteRule ^deliveries/(.+)$ ../deliveries/$1?company_slug=ultimate&module=deliveries [L,QSA]
-# Legacy select-module / payroll paths → Laravel payroll bridge
+# Legacy select-module / payroll paths â†’ Laravel payroll bridge
 RewriteRule ^modules/payroll/?$ payroll.php [L,QSA,NC]
 RewriteRule ^modules/payroll/index(\.php)?/?$ payroll.php [L,QSA,NC]
 RewriteRule ^modules/payroll/run_payroll\.php$ payroll.php?desk=run-payroll [L,QSA,NC]
@@ -68,10 +68,10 @@ RewriteRule ^website/?$ website.php?module=website [L,QSA,NC]
 RewriteRule ^modules/website/?$ website.php?module=website [L,QSA,NC]
 RewriteRule ^modules/website/index(\.php)?/?$ website.php?module=website [L,QSA,NC]
 RewriteRule ^stock/web-services/?$ website.php?module=website [L,QSA,NC]
-# Letter → Laravel+React letter bridge
+# Letter â†’ Laravel+React letter bridge
 RewriteRule ^letter/?$ letter.php?module=letter [L,QSA,NC]
 RewriteRule ^letter/(compose|stamp|inbox)/?$ letter.php?desk=$1&module=letter [L,QSA,NC]
-# Legacy bookmarks → absolute URL path (relative R= redirects resolve to filesystem on this host)
+# Legacy bookmarks â†’ absolute URL path (relative R= redirects resolve to filesystem on this host)
 RewriteRule ^write-letter/?$ /ultimate/letter/compose?module=letter [R=302,L,QSA,NC]
 RewriteRule ^letter-records/?$ /ultimate/letter?module=letter [R=302,L,QSA,NC]
 RewriteRule ^manage-letters/?$ /ultimate/letter/inbox?module=letter [R=302,L,QSA,NC]
@@ -98,7 +98,7 @@ RewriteRule ^stock/purchase/([0-9]+)/?$ stock.php?desk=purchase-view&id=$1 [L,QS
 RewriteRule ^stock/shipment/([0-9]+)/?$ stock.php?desk=shipment-view&id=$1 [L,QSA,NC]
 RewriteRule ^stock/supplier/([0-9]+)/?$ stock.php?desk=supplier-view&id=$1 [L,QSA,NC]
 
-# Legacy physical paths under ultimate/stock/modules → Laravel desks
+# Legacy physical paths under ultimate/stock/modules â†’ Laravel desks
 RewriteRule ^stock/modules/products/index\.php$ stock.php?desk=products [L,QSA,NC]
 RewriteRule ^stock/modules/products/add\.php$ stock.php?desk=product-create [L,QSA,NC]
 RewriteRule ^stock/modules/products/edit\.php$ stock.php?desk=product-edit [L,QSA,NC]
@@ -132,12 +132,12 @@ RewriteRule ^stock/settings\.php$ stock.php?desk=settings [L,QSA,NC]
 RewriteRule ^stock/dashboard\.php$ stock.php [L,QSA,NC]
 RewriteRule ^stock/index\.php$ stock.php [L,QSA,NC]
 
-# Any other missing file under ultimate/stock/ → parent stock/ tree (stops Oops 404s)
+# Any other missing file under ultimate/stock/ â†’ parent stock/ tree (stops Oops 404s)
 RewriteCond %{REQUEST_FILENAME} !-f
 RewriteRule ^stock/(.+)$ ../stock/$1?company_slug=ultimate&module=stocks [L,QSA]
 
 # Hub: always hit accounting.php (never bare directory). Physical ultimate/accounting/
-# exists for subpage stubs; without this, DirectorySlash → /accounting/ can skip the hub.
+# exists for subpage stubs; without this, DirectorySlash â†’ /accounting/ can skip the hub.
 RewriteRule ^accounting/index\.php$ accounting.php [L,QSA,NC]
 RewriteRule ^accounting/?$ accounting.php [L,QSA,NC]
 # Accounting sub-pages: prefer local stubs under ultimate/accounting/, else app-root.
@@ -152,7 +152,7 @@ RewriteRule ^revenue_entries/?$ revenue_entries.php [L,QSA,NC]
 RewriteRule ^revenue_create/?$ revenue_create.php [L,QSA,NC]
 RewriteRule ^revenue_import/?$ revenue_import.php [L,QSA,NC]
 
-# customer_statement lives at app root — proxy when missing under ultimate/
+# customer_statement lives at app root â€” proxy when missing under ultimate/
 RewriteCond %{REQUEST_FILENAME} !-f
 RewriteRule ^customer_statement/(.*)$ ../customer_statement/$1?company_slug=ultimate [L,QSA]
 
@@ -164,20 +164,28 @@ RewriteRule ^store-management-system/?$ ../store-management-system/index.php?com
 RewriteCond %{REQUEST_FILENAME} !-f
 RewriteRule ^store-management-system/(.*)$ ../store-management-system/$1?company_slug=ultimate [L,QSA]
 
-# PV tasks — always proxy to the real employee page (NC covers case typos on Linux).
+# PV tasks â€” always proxy to the real employee page (NC covers case typos on Linux).
 # Use ../ relative to ultimate/ so local /ultitech_erp installs work (absolute /employee fails on XAMPP).
 RewriteRule ^employee/pending-voucher-tasks\.php$ ../employee/pending-voucher-tasks.php?company_slug=ultimate [L,QSA,NC]
 
-# Missing root-level *.php under ultimate/ → parent app (view-voucher.php, mark-paid.php, …)
-# Existing stubs (sales.php, login.php, …) still win via !-f.
+# Missing root-level *.php under ultimate/ → pages/ via parent router, else parent root file.
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{DOCUMENT_ROOT}/../pages/$1 -f
+RewriteRule ^([^/]+\.php)$ ../page-router.php?company_slug=ultimate&__page=$1 [L,QSA]
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{DOCUMENT_ROOT}/pages/$1 -f
+RewriteRule ^([^/]+\.php)$ ../page-router.php?company_slug=ultimate&__page=$1 [L,QSA]
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{DOCUMENT_ROOT}/public_html/pages/$1 -f
+RewriteRule ^([^/]+\.php)$ ../page-router.php?company_slug=ultimate&__page=$1 [L,QSA]
 RewriteCond %{REQUEST_FILENAME} !-f
 RewriteRule ^([^/]+\.php)$ ../$1?company_slug=ultimate [L,QSA]
 
-# Missing employee/* under ultimate/employee/ → parent employee/ (stubs like account.php still win via !-f)
+# Missing employee/* under ultimate/employee/ â†’ parent employee/ (stubs like account.php still win via !-f)
 RewriteCond %{REQUEST_FILENAME} !-f
 RewriteRule ^employee/(.+)$ ../employee/$1?company_slug=ultimate [L,QSA]
 
-# Performance / weekly_tasks (no physical ultimate/weekly_tasks — must proxy parent)
+# Performance / weekly_tasks (no physical ultimate/weekly_tasks â€” must proxy parent)
 RewriteCond %{REQUEST_FILENAME} !-f
 RewriteRule ^weekly_tasks/?$ ../weekly_tasks/index.php?company_slug=ultimate&module=tasks [L,QSA]
 RewriteCond %{REQUEST_FILENAME} !-f
@@ -185,7 +193,7 @@ RewriteRule ^weekly_tasks/index(\.php)?/?$ ../weekly_tasks/index.php?company_slu
 RewriteCond %{REQUEST_FILENAME} !-f
 RewriteRule ^weekly_tasks/(.+)$ ../weekly_tasks/$1?company_slug=ultimate [L,QSA]
 
-# Driver KPI — Delivery / Ride service recording desks
+# Driver KPI â€” Delivery / Ride service recording desks
 RewriteRule ^driver-kpi/?$ driver-kpi/index.php?module=driver_kpi [L,QSA,NC]
 RewriteRule ^driver-kpi/index(\.php)?/?$ driver-kpi/index.php?module=driver_kpi [L,QSA,NC]
 RewriteCond %{REQUEST_FILENAME} !-f
@@ -213,7 +221,7 @@ RewriteRule ^erp/([^/]+)/?$ ../erp/$1/index.php?company_slug=ultimate [L,QSA]
 RewriteCond %{REQUEST_FILENAME} !-f
 RewriteRule ^erp/(.+)$ ../erp/$1?company_slug=ultimate [L,QSA]
 
-# Settings hub (extensionless select-module link → settings.php)
+# Settings hub (extensionless select-module link â†’ settings.php)
 RewriteRule ^admin/settings/?$ admin/settings.php [L,QSA,NC]
 
 # Extensionless admin/*.php under ultimate/ (when stub missing, proxy parent)
@@ -224,14 +232,14 @@ RewriteCond %{REQUEST_FILENAME} !-f
 RewriteCond %{DOCUMENT_ROOT}/admin/$1.php -f
 RewriteRule ^admin/([^./]+)/?$ ../admin/$1.php?company_slug=ultimate [L,QSA]
 
-# Payment Vouchers React API — always parent admin API (avoid nested session store).
+# Payment Vouchers React API â€” always parent admin API (avoid nested session store).
 RewriteRule ^admin/dashboard-ui/api/([^/]+\.php)$ ../admin/dashboard-ui/api/$1?company_slug=ultimate [L,QSA,NC]
 
-# Missing admin/* under ultimate/ → parent admin/ (voucher desks, APIs, assets)
+# Missing admin/* under ultimate/ â†’ parent admin/ (voucher desks, APIs, assets)
 RewriteCond %{REQUEST_FILENAME} !-f
 RewriteRule ^admin/(.+)$ ../admin/$1?company_slug=ultimate [L,QSA]
 
-# ultimate/modules only has a few stubs — proxy missing ERP module files to parent.
+# ultimate/modules only has a few stubs â€” proxy missing ERP module files to parent.
 # Do not gate on %{DOCUMENT_ROOT}/modules (fails when app lives in a subfolder / local XAMPP).
 # Keep !-d so real stub directories (balances/, email/, payroll/, sales/) are not rewritten away.
 # Extensionless .../index must map to index.php (otherwise Apache/Laravel catch-alls misfire).
@@ -245,15 +253,15 @@ RewriteCond %{REQUEST_FILENAME} !-f
 RewriteCond %{REQUEST_FILENAME} !-d
 RewriteRule ^modules/(.+)$ ../modules/$1?company_slug=ultimate [L,QSA]
 
-# Real files/dirs under ultimate/ (todo, deliveries, attendance, stock/..., balances, …)
+# Real files/dirs under ultimate/ (todo, deliveries, attendance, stock/..., balances, â€¦)
 # Exclude accounting hub: physical ultimate/accounting/ must not win over accounting.php.
 RewriteCond %{REQUEST_URI} !/accounting/?$ [NC]
 RewriteCond %{REQUEST_FILENAME} -f [OR]
 RewriteCond %{REQUEST_FILENAME} -d
 RewriteRule ^ - [L]
 
-# Extensionless → local stub under ultimate/ (single segment only: revenue_entries → revenue_entries.php).
-# Multi-segment paths (accounting/journal-entries) must use explicit proxies above — a broad
+# Extensionless â†’ local stub under ultimate/ (single segment only: revenue_entries â†’ revenue_entries.php).
+# Multi-segment paths (accounting/journal-entries) must use explicit proxies above â€” a broad
 # (.+) rule here can recurse with parent .htaccess and hit AH00124.
 RewriteCond %{REQUEST_FILENAME} !-f
 RewriteCond %{REQUEST_FILENAME} !-d

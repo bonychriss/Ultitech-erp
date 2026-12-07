@@ -142,3 +142,7 @@ voice manuals/
 New folder/
 sales rdm/*.xlsx
 wallpapers/
+
+.cursor/
+.vscode/
+

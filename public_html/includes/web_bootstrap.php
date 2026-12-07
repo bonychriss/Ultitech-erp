@@ -1,4 +1,4 @@
-﻿<?php
+<?php
 declare(strict_types=1);
 if (defined('ERP_WEB_BOOTSTRAPPED')) {
     return;

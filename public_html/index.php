@@ -1,4 +1,4 @@
-﻿<?php
+<?php
 require_once __DIR__ . '/includes/web_bootstrap.php';
 define('ERP_SKIP_SYSTEM_FONT_OB', true);
 require_once __DIR__ . '/includes/functions.php';

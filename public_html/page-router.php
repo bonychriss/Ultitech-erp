@@ -1,4 +1,4 @@
-﻿<?php
+<?php
 declare(strict_types=1);
 require_once __DIR__ . '/includes/web_bootstrap.php';
 $page = basename((string)($_GET['__page'] ?? ''));

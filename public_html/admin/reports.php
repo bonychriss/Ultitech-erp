@@ -249,28 +249,9 @@ $pending_count = $pdo->query($pending_sql)->fetchColumn() ?: 0;
 $rejected_sql = "SELECT COUNT(*) as count FROM payment_vouchers WHERE $date_condition AND status = 'rejected'";
 $rejected_count = $pdo->query($rejected_sql)->fetchColumn() ?: 0;
 
-    // --- Export Handler ---
-    if (isset($_GET['export']) && $_GET['export'] === 'csv') {
-        header('Content-Type: text/csv; charset=utf-8');
-        header('Content-Disposition: attachment; filename="report_' . $start_date . '_to_' . $end_date . '.csv"');
-        $out = fopen('php://output', 'w');
-        fputs($out, "\xEF\xBB\xBF"); // BOM
-        fputcsv($out, ['Voucher No', 'Date', 'Payee', 'Status', 'Total Amount', 'Department', 'Prepared By', 'Description']);
-        
-        $exp_sql = "
-            SELECT pv.voucher_no, pv.date_created, pv.payee_name, pv.status, pv.total_amount, 
-                   COALESCE(u.department, '') as department, pv.prepared_by, pv.description
-            FROM payment_vouchers pv
-            LEFT JOIN users u ON pv.created_by = u.id
-            WHERE pv.$date_condition
-            ORDER BY pv.date_created DESC
-        ";
-        $stmt = $pdo->query($exp_sql);
-        while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
-            fputcsv($out, $row);
-        }
-        fclose($out);
-        exit;
+    // --- Excel Report Export ---
+    if (isset($_GET['export']) && $_GET['export'] === 'xlsx') {
+        require __DIR__ . DIRECTORY_SEPARATOR . 'reports-spending-xlsx.php';
     }
 
     // --- AJAX Real-time Handler ---
@@ -984,9 +965,9 @@ $rejected_count = $pdo->query($rejected_sql)->fetchColumn() ?: 0;
                     <svg class="rp-export-spinner rp-spin" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden><path d="M21 12a9 9 0 1 1-6.219-8.56"></path></svg>
                 </button>
                 <div class="rp-export-panel" id="rpExportPanel" role="menu" aria-label="Export options">
-                    <button type="button" class="rp-export-item" id="rpExportCsv" role="menuitem">
+                    <button type="button" class="rp-export-item" id="rpExportXlsx" role="menuitem">
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"></path><path d="M14 2v4a2 2 0 0 0 2 2h4"></path><path d="M8 13h2"></path><path d="M8 17h2"></path><path d="M14 13h2"></path><path d="M14 17h2"></path></svg>
-                        Export CSV
+                        Export Excel (.xlsx)
                     </button>
                     <button type="button" class="rp-export-item" id="rpExportPdf" role="menuitem">
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"></path><path d="M14 2v4a2 2 0 0 0 2 2h4"></path><path d="M12 18v-6"></path><path d="m9 15 3 3 3-3"></path></svg>
@@ -1244,6 +1225,7 @@ $rejected_count = $pdo->query($rejected_sql)->fetchColumn() ?: 0;
             </main>
         </div>
     </div>
+    <?php require __DIR__ . DIRECTORY_SEPARATOR . 'reports-spending-pdf.php'; ?>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
@@ -1300,7 +1282,7 @@ $rejected_count = $pdo->query($rejected_sql)->fetchColumn() ?: 0;
             const menu = document.getElementById('rpExportMenu');
             const btn = document.getElementById('rpExportBtn');
             const panel = document.getElementById('rpExportPanel');
-            const csvBtn = document.getElementById('rpExportCsv');
+            const xlsxBtn = document.getElementById('rpExportXlsx');
             const pdfBtn = document.getElementById('rpExportPdf');
             if (!menu || !btn || !panel) return;
             const positionPanel = () => {
@@ -1330,11 +1312,11 @@ $rejected_count = $pdo->query($rejected_sql)->fetchColumn() ?: 0;
                 e.stopPropagation();
                 panel.classList.contains('is-open') ? close() : open();
             });
-            csvBtn && csvBtn.addEventListener('click', (e) => {
+            xlsxBtn && xlsxBtn.addEventListener('click', (e) => {
                 e.preventDefault();
                 e.stopPropagation();
                 close();
-                exportCSV();
+                exportXLSX();
             });
             pdfBtn && pdfBtn.addEventListener('click', (e) => {
                 e.preventDefault();
@@ -1821,31 +1803,31 @@ $rejected_count = $pdo->query($rejected_sql)->fetchColumn() ?: 0;
             }
         }
 
-        function exportCSV() {
+        function exportXLSX() {
             const form = document.getElementById('filterForm');
             if (!form) return;
             setReportExportBusy(true);
             Toast.fire({
                 icon: 'info',
-                title: 'Preparing CSV export...'
+                title: 'Preparing Excel export...'
             });
             const formData = new FormData(form);
             const params = new URLSearchParams(formData).toString();
-            const exportUrl = `?export=csv&module=voucher&${params}`;
+            const exportUrl = `?export=xlsx&module=voucher&${params}`;
             setTimeout(() => {
                 window.location.href = exportUrl;
                 setTimeout(() => {
                     setReportExportBusy(false);
                     Toast.fire({
                         icon: 'success',
-                        title: 'CSV export started'
+                        title: 'Excel export started'
                     });
                 }, 1500);
             }, 800);
         }
 
-        function downloadPDF() {
-            const element = document.getElementById('report-content');
+        async function downloadPDF() {
+            const element = document.getElementById('spending-report-pdf');
             if (!element) return;
             setReportExportBusy(true);
             Toast.fire({
@@ -1853,23 +1835,52 @@ $rejected_count = $pdo->query($rejected_sql)->fetchColumn() ?: 0;
                 title: 'Generating PDF report...'
             });
             const opt = {
-                margin: 10,
-                filename: 'Unified_Reports.pdf',
+                margin: [32, 42, 32, 42],
+                filename: 'Unified_Spending_Report.pdf',
                 image: { type: 'jpeg', quality: 0.98 },
-                html2canvas: { scale: 2, useCORS: true },
-                jsPDF: { unit: 'mm', format: 'a4', orientation: 'landscape' }
+                html2canvas: {
+                    scale: 2,
+                    useCORS: true,
+                    backgroundColor: '#ffffff',
+                    scrollX: 0,
+                    scrollY: 0,
+                    windowWidth: document.documentElement.clientWidth
+                },
+                pagebreak: { mode: ['css'], before: ['.rp-pdf-page--second'] },
+                jsPDF: { unit: 'pt', format: 'a4', orientation: 'portrait' }
             };
-            html2pdf().set(opt).from(element).save().then(() => {
-                setReportExportBusy(false);
+            const originalStyle = element.getAttribute('style');
+            let exportCover = null;
+            try {
+                exportCover = document.createElement('div');
+                exportCover.setAttribute('role', 'status');
+                exportCover.textContent = 'Preparing your spending report...';
+                exportCover.style.cssText = 'position:fixed;inset:0;z-index:2147483647;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.97);color:#334155;font:600 16px Arial,sans-serif';
+                document.body.appendChild(exportCover);
+                element.style.position = 'static';
+                element.style.left = '0';
+                element.style.top = '0';
+                element.style.zIndex = 'auto';
+                element.style.opacity = '1';
+                element.style.pointerEvents = 'none';
+                await new Promise((resolve) => requestAnimationFrame(resolve));
+                await html2pdf().set(opt).from(element).save();
                 Toast.fire({
                     icon: 'success',
                     title: 'PDF downloaded successfully'
                 });
-            }).catch(err => {
-                setReportExportBusy(false);
+            } catch (err) {
                 console.error(err);
                 Swal.fire('Error', 'Failed to generate PDF', 'error');
-            });
+            } finally {
+                if (originalStyle === null) {
+                    element.removeAttribute('style');
+                } else {
+                    element.setAttribute('style', originalStyle);
+                }
+                if (exportCover) exportCover.remove();
+                setReportExportBusy(false);
+            }
         }
     </script>
 </body>

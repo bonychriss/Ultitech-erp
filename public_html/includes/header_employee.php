@@ -225,11 +225,13 @@ body.dashboard .field-line {
     <?php 
     $hideSidebar = !empty($hideSidebar ?? false);
     if (!$hideSidebar && !isset($_GET['print'])) {
-        $sidebarPath = __DIR__ . '/../includes/sidebar.php';
-        if (file_exists($sidebarPath)) {
+        // Prefer includes/sidebar.php; fall back to legacy root sidebar.php on older deploys.
+        $sidebarPath = __DIR__ . '/sidebar.php';
+        if (!is_file($sidebarPath)) {
+            $sidebarPath = dirname(__DIR__) . '/sidebar.php';
+        }
+        if (is_file($sidebarPath)) {
             include_once $sidebarPath;
-        } else {
-            include_once __DIR__ . '/sidebar.php';
         }
     }
     ?>

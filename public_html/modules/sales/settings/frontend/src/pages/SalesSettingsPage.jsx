@@ -5,6 +5,7 @@ import {
   Check,
   ChevronDown,
   CircleDollarSign,
+  ExternalLink,
   FileText,
   Image,
   LayoutTemplate,
@@ -13,6 +14,7 @@ import {
   Package,
   Pencil,
   Plus,
+  QrCode,
   Settings2,
   Target,
   Trash2,
@@ -25,6 +27,7 @@ import { fetchMonthlyTargets, fetchSettingsInit, saveMonthlyTargets, saveSetting
 const TAB_ICONS = {
   financials: CircleDollarSign,
   targets: Target,
+  qrcode: QrCode,
   settings: LayoutTemplate,
   truck: Truck,
   spare: Package,
@@ -33,6 +36,7 @@ const TAB_ICONS = {
 const TAB_ICON_TONES = {
   financials: 'finance',
   targets: 'target',
+  qrcode: 'qr',
   settings: 'layout',
   truck: 'truck',
   spare: 'spare',
@@ -126,6 +130,7 @@ function tabFromLocation() {
   if (typeof window === 'undefined') return 'financials';
   const tab = new URLSearchParams(window.location.search).get('tab');
   if (tab === 'targets') return 'targets';
+  if (tab === 'qrcode' || tab === 'qr' || tab === 'qr-code') return 'qrcode';
   if (tab === 'settings' || tab === 'layout') return 'settings';
   if (tab === 'truck') return 'truck';
   if (tab === 'spare') return 'spare';
@@ -138,6 +143,9 @@ function pageSubtitleForTab(activeTab, init) {
   }
   if (activeTab === 'targets') {
     return 'Set monthly and yearly sales targets for your team.';
+  }
+  if (activeTab === 'qrcode') {
+    return 'Control the QR code printed on invoices and quotations.';
   }
   if (activeTab === 'financials') {
     return init?.is_ultimate
@@ -159,15 +167,38 @@ function syncTabInUrl(tabKey) {
 
 function getSettingsTabs(init) {
   const targets = { key: 'targets', label: 'Sales target' };
+  const qrcode = { key: 'qrcode', label: 'QR-code' };
   if (init?.is_ultimate) {
     return [
       { key: 'financials', label: 'Tax & Finance' },
       targets,
+      qrcode,
       { key: 'settings', label: 'Document Layout' },
     ];
   }
 
-  return [...ROADMASTER_TABS, targets];
+  return [...ROADMASTER_TABS, targets, qrcode];
+}
+
+function normalizeQrPreviewUrl(value) {
+  const raw = String(value || '').trim();
+  if (!raw) return '';
+  if (/^https?:\/\//i.test(raw)) return raw;
+  return `https://${raw.replace(/^\/+/, '')}`;
+}
+
+function qrPreviewImageUrl(targetUrl) {
+  const text = normalizeQrPreviewUrl(targetUrl);
+  if (!text) return '';
+  return `https://quickchart.io/qr?${new URLSearchParams({
+    text,
+    size: '144',
+    margin: '1',
+    ecLevel: 'M',
+    dark: '000000',
+    light: 'ffffff',
+    format: 'png',
+  }).toString()}`;
 }
 
 function yearlyFromMonthly(amount) {
@@ -1614,6 +1645,36 @@ export default function SalesSettingsPage() {
     }, on ? 'Truck image column on' : 'Truck image column off');
   }
 
+  function handleDocumentQrToggle(kind, enabled) {
+    const on = Number(enabled) === 1 ? 1 : 0;
+    if (kind === 'invoice') {
+      void persistToggleFields({
+        show_invoice_qr: on,
+      }, on ? 'Invoice QR on' : 'Invoice QR off');
+      return;
+    }
+    void persistToggleFields({
+      show_quotation_qr: on,
+    }, on ? 'Quotation QR on' : 'Quotation QR off');
+  }
+
+  function handleDocumentQrModeChange(mode) {
+    const next = mode === 'product_ad' ? 'product_ad' : 'link';
+    setSettings((prev) => ({
+      ...prev,
+      document_qr_mode: next,
+      ...(next === 'product_ad' && !String(prev.document_qr_caption || '').trim()
+        ? { document_qr_caption: 'Scan to browse products' }
+        : {}),
+    }));
+    void persistToggleFields({
+      document_qr_mode: next,
+      ...(next === 'product_ad' && !String(settings?.document_qr_caption || '').trim()
+        ? { document_qr_caption: 'Scan to browse products' }
+        : {}),
+    }, next === 'product_ad' ? 'Product advertisement QR selected' : 'Custom link QR selected');
+  }
+
   function handleLayoutSelect(type, option) {
     if (option.comingSoon) {
       setLayoutTeaser({ id: option.id, label: option.label });
@@ -2076,6 +2137,191 @@ export default function SalesSettingsPage() {
                     </p>
                   </div>
                 </div>
+              </div>
+            </section>
+          )}
+
+          {activeTab === 'qrcode' && (
+            <section className="exp-create-section ss-form-section ss-doc-layout-page" id="settings-qrcode">
+              <div className="ss-doc-block">
+                <div className="ss-doc-block-head">
+                  <SectionTitle icon={QrCode} tone="qr">QR-code</SectionTitle>
+                  <p className="ss-doc-block-sub">
+                    Print a QR code at the bottom of invoices and quotations. Changes to the toggles save immediately.
+                  </p>
+                </div>
+                <div className="ss-tax-options">
+                  <TaxToggleRow
+                    title="Invoices"
+                    subtitle="Show the QR code on printed and PDF invoices."
+                    enabled={settings.show_invoice_qr ?? 0}
+                    onChange={(value) => handleDocumentQrToggle('invoice', value)}
+                  />
+                  <TaxToggleRow
+                    title="Quotations"
+                    subtitle="Show the QR code on printed and PDF quotations."
+                    enabled={settings.show_quotation_qr ?? 0}
+                    onChange={(value) => handleDocumentQrToggle('quotation', value)}
+                  />
+                </div>
+              </div>
+
+              <div className="ss-doc-block">
+                <div className="ss-doc-block-head">
+                  <SectionTitle icon={FileText} tone="text">QR content</SectionTitle>
+                  <p className="ss-doc-block-sub">
+                    Choose what the QR opens when scanned.
+                  </p>
+                </div>
+                <div className="ss-tax-options ss-qr-mode-options">
+                  <label className={`ss-qr-mode${(settings.document_qr_mode || 'link') !== 'product_ad' ? ' is-selected' : ''}`}>
+                    <input
+                      type="radio"
+                      name="document_qr_mode"
+                      checked={(settings.document_qr_mode || 'link') !== 'product_ad'}
+                      onChange={() => handleDocumentQrModeChange('link')}
+                    />
+                    <span>
+                      <strong>Custom / website link</strong>
+                      <em>Opens your company website or a custom URL.</em>
+                    </span>
+                  </label>
+                  <label className={`ss-qr-mode${(settings.document_qr_mode || 'link') === 'product_ad' ? ' is-selected' : ''}`}>
+                    <input
+                      type="radio"
+                      name="document_qr_mode"
+                      checked={(settings.document_qr_mode || 'link') === 'product_ad'}
+                      onChange={() => handleDocumentQrModeChange('product_ad')}
+                    />
+                    <span>
+                      <strong>Product advertisement</strong>
+                      <em>Opens a page like the delivery-note ads: browse related products and request a price.</em>
+                    </span>
+                  </label>
+                </div>
+
+                {(settings.document_qr_mode || 'link') === 'product_ad' ? (
+                  <div className="ss-form-stack" style={{ marginTop: '1rem' }}>
+                    <p className="ss-field-help">
+                      Each invoice or quotation gets its own secure link. Customers can view related products and send a price request (optionally continue on WhatsApp).
+                    </p>
+                    <div className="ss-field ss-field--full">
+                      <label className="ss-field-label" htmlFor="document_qr_caption">Caption under QR</label>
+                      <input
+                        id="document_qr_caption"
+                        name="document_qr_caption"
+                        className="ss-field-input"
+                        value={settings.document_qr_caption || ''}
+                        onChange={handleInputChange}
+                        placeholder="Scan to browse products"
+                        autoComplete="off"
+                        maxLength={120}
+                      />
+                    </div>
+                  </div>
+                ) : (
+                  <div className="ss-form-stack" style={{ marginTop: '1rem' }}>
+                    <div className="ss-field ss-field--full">
+                      <label className="ss-field-label" htmlFor="document_qr_url">QR link</label>
+                      <input
+                        id="document_qr_url"
+                        name="document_qr_url"
+                        className="ss-field-input"
+                        value={settings.document_qr_url || ''}
+                        onChange={handleInputChange}
+                        placeholder={settings.company_website || 'e.g. https://example.com'}
+                        autoComplete="off"
+                        spellCheck={false}
+                      />
+                      <p className="ss-field-help">
+                        {settings.document_qr_url
+                          ? 'Custom link will be encoded into the QR code.'
+                          : (settings.company_website
+                            ? `Using company website: ${settings.company_website}`
+                            : 'Set a custom link or add a company website under Tax & Finance / company settings.')}
+                      </p>
+                    </div>
+                    <div className="ss-field ss-field--full">
+                      <label className="ss-field-label" htmlFor="document_qr_caption">Caption under QR</label>
+                      <input
+                        id="document_qr_caption"
+                        name="document_qr_caption"
+                        className="ss-field-input"
+                        value={settings.document_qr_caption || ''}
+                        onChange={handleInputChange}
+                        placeholder="Scan for more info"
+                        autoComplete="off"
+                        maxLength={120}
+                      />
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              <div className="ss-doc-block">
+                <div className="ss-doc-block-head">
+                  <SectionTitle icon={QrCode} tone="qr">Preview</SectionTitle>
+                  <p className="ss-doc-block-sub">How the QR will look when at least one document toggle is on.</p>
+                </div>
+                {(() => {
+                  const isProductAd = (settings.document_qr_mode || 'link') === 'product_ad';
+                  const productAdPreviewUrl = String(init?.urls?.productAdPreview || '').trim();
+                  const linkPreviewUrl = normalizeQrPreviewUrl(
+                    settings.document_qr_url || settings.company_website || ''
+                  );
+                  const previewTargetLabel = isProductAd
+                    ? 'Product advertisement page (unique per invoice / quotation)'
+                    : linkPreviewUrl;
+                  const openPreviewUrl = isProductAd ? productAdPreviewUrl : linkPreviewUrl;
+                  const previewSrc = isProductAd
+                    ? qrPreviewImageUrl(productAdPreviewUrl || 'https://ultitech.io/products')
+                    : qrPreviewImageUrl(linkPreviewUrl);
+                  const anyEnabled = Number(settings.show_invoice_qr) === 1 || Number(settings.show_quotation_qr) === 1;
+                  if (!isProductAd && !previewSrc) {
+                    return (
+                      <p className="ss-field-help">
+                        Add a QR link or company website to preview the code.
+                      </p>
+                    );
+                  }
+                  return (
+                    <div className="ss-qr-preview">
+                      <img src={previewSrc} alt="QR code preview" width={120} height={120} />
+                      <div className="ss-qr-preview-meta">
+                        <strong>
+                          {settings.document_qr_caption
+                            || (isProductAd ? 'Scan to browse products' : 'Scan for more info')}
+                        </strong>
+                        <span>{previewTargetLabel}</span>
+                        <em>
+                          {anyEnabled
+                            ? [
+                                Number(settings.show_invoice_qr) === 1 ? 'Invoices' : null,
+                                Number(settings.show_quotation_qr) === 1 ? 'Quotations' : null,
+                              ].filter(Boolean).join(' · ')
+                            : 'Currently hidden on both invoices and quotations'}
+                        </em>
+                        {openPreviewUrl ? (
+                          <a
+                            className="ss-qr-preview-link"
+                            href={openPreviewUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                          >
+                            <ExternalLink size={14} aria-hidden="true" />
+                            <span>Open preview</span>
+                          </a>
+                        ) : (
+                          <p className="ss-field-help" style={{ margin: 0 }}>
+                            {isProductAd
+                              ? 'Create an invoice or quotation first to generate a live preview link.'
+                              : null}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })()}
               </div>
             </section>
           )}

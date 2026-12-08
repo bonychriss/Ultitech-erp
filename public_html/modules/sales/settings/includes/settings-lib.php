@@ -155,6 +155,11 @@ function sales_settings_sync_schema(PDO $pdo): void
                     show_document_image_column TINYINT(1) DEFAULT 1,
                     show_spare_document_image_column TINYINT(1) DEFAULT 1,
                     show_truck_document_image_column TINYINT(1) DEFAULT 1,
+                    show_invoice_qr TINYINT(1) DEFAULT 0,
+                    show_quotation_qr TINYINT(1) DEFAULT 0,
+                    document_qr_mode VARCHAR(20) DEFAULT 'link',
+                    document_qr_url VARCHAR(255) DEFAULT NULL,
+                    document_qr_caption VARCHAR(120) DEFAULT NULL,
                     payment_accounts LONGTEXT NULL,
                     library_layout_12_color VARCHAR(16) DEFAULT '#504a90',
                     sales_document_font VARCHAR(64) DEFAULT 'arima',
@@ -248,6 +253,21 @@ function sales_settings_sync_schema(PDO $pdo): void
         }
         if (!in_array('sales_document_font', $columns, true)) {
             $missing[] = "ADD COLUMN sales_document_font VARCHAR(64) DEFAULT 'arima'";
+        }
+        if (!in_array('show_invoice_qr', $columns, true)) {
+            $missing[] = 'ADD COLUMN show_invoice_qr TINYINT(1) DEFAULT 0';
+        }
+        if (!in_array('show_quotation_qr', $columns, true)) {
+            $missing[] = 'ADD COLUMN show_quotation_qr TINYINT(1) DEFAULT 0';
+        }
+        if (!in_array('document_qr_mode', $columns, true)) {
+            $missing[] = "ADD COLUMN document_qr_mode VARCHAR(20) DEFAULT 'link'";
+        }
+        if (!in_array('document_qr_url', $columns, true)) {
+            $missing[] = 'ADD COLUMN document_qr_url VARCHAR(255) NULL';
+        }
+        if (!in_array('document_qr_caption', $columns, true)) {
+            $missing[] = 'ADD COLUMN document_qr_caption VARCHAR(120) NULL';
         }
 
         if ($missing !== []) {
@@ -359,6 +379,11 @@ function sales_settings_default_row(): array
         'show_document_image_column' => 1,
         'show_spare_document_image_column' => 1,
         'show_truck_document_image_column' => 1,
+        'show_invoice_qr' => 0,
+        'show_quotation_qr' => 0,
+        'document_qr_mode' => 'link',
+        'document_qr_url' => '',
+        'document_qr_caption' => '',
         'payment_accounts' => [],
         'library_layout_12_color' => '#504a90',
         'sales_document_font' => 'arima',
@@ -400,6 +425,11 @@ function sales_settings_field_map(): array
         'show_document_image_column' => 'show_document_image_column',
         'show_spare_document_image_column' => 'show_spare_document_image_column',
         'show_truck_document_image_column' => 'show_truck_document_image_column',
+        'show_invoice_qr' => 'show_invoice_qr',
+        'show_quotation_qr' => 'show_quotation_qr',
+        'document_qr_mode' => 'document_qr_mode',
+        'document_qr_url' => 'document_qr_url',
+        'document_qr_caption' => 'document_qr_caption',
         'payment_accounts' => 'payment_accounts',
         'library_layout_12_color' => 'library_layout_12_color',
         'sales_document_font' => 'sales_document_font',
@@ -658,8 +688,29 @@ function sales_settings_save(PDO $pdo, int $companyId, array $post, array $files
                 'show_document_image_column',
                 'show_spare_document_image_column',
                 'show_truck_document_image_column',
+                'show_invoice_qr',
+                'show_quotation_qr',
             ], true)) {
                 $value = ((int) $value) === 1 ? 1 : 0;
+            }
+            if ($postKey === 'document_qr_mode') {
+                $mode = strtolower(trim((string) $value));
+                $value = in_array($mode, ['link', 'product_ad'], true) ? $mode : 'link';
+            }
+            if ($postKey === 'document_qr_url') {
+                $value = trim((string) $value);
+                if ($value !== '' && !preg_match('#^https?://#i', $value)) {
+                    $value = 'https://' . ltrim($value, '/');
+                }
+                if (strlen($value) > 255) {
+                    $value = substr($value, 0, 255);
+                }
+            }
+            if ($postKey === 'document_qr_caption') {
+                $value = trim((string) $value);
+                if (strlen($value) > 120) {
+                    $value = substr($value, 0, 120);
+                }
             }
             if ($postKey === 'payment_accounts') {
                 if (function_exists('sales_settings_validate_payment_accounts')) {
@@ -1428,6 +1479,28 @@ function sales_settings_init_data(): array
                 return rtrim((string) $url, '?&') . $sep . 'module=' . rawurlencode($module);
             })(),
             'layoutPreview' => sales_module_url('settings/api/layout-preview.php', ['module' => $module]),
+            'productAdPreview' => (static function () use ($pdo): string {
+                $lib = dirname(__DIR__, 2) . '/includes/document-advertise-lib.php';
+                if (is_file($lib)) {
+                    require_once $lib;
+                }
+                if (!function_exists('sales_document_advertise_preview_url')) {
+                    return '';
+                }
+                $db = $pdo;
+                if (function_exists('sales_pdo')) {
+                    try {
+                        $salesDb = sales_pdo();
+                        if ($salesDb instanceof PDO) {
+                            $db = $salesDb;
+                        }
+                    } catch (Throwable $e) {
+                        // keep $pdo
+                    }
+                }
+
+                return sales_document_advertise_preview_url($db instanceof PDO ? $db : null);
+            })(),
         ],
         'assets' => [
             'imagesBase' => $imagesBase,

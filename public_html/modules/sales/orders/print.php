@@ -1,7 +1,7 @@
 <?php
 require_once __DIR__ . '/../../../includes/config.php';
 require_once __DIR__ . '/../../../includes/functions.php';
-require_once __DIR__ . '/../includes/functions.php';
+require_once __DIR__ . '/../functions.php';
 require_once __DIR__ . '/includes/orders-view-lib.php';
 
 if (session_status() === PHP_SESSION_NONE) {
@@ -106,6 +106,7 @@ $fontFamily = function_exists('sales_document_font_family_css')
 <html lang="en">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <title><?php echo htmlspecialchars($doc_title . ' ' . $displayOrderNumber); ?></title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
@@ -121,7 +122,7 @@ $fontFamily = function_exists('sales_document_font_family_css')
         #pdf-content {
             max-width: 210mm;
             margin: 0 auto;
-            width: 100%;
+            width: 210mm;
             box-sizing: border-box;
         }
         /* Outer page only — nested .sheet must stay 100% or content overflows and clips. */
@@ -129,7 +130,8 @@ $fontFamily = function_exists('sales_document_font_family_css')
         .doc-sheet,
         .spare-sheet {
             width: 210mm;
-            max-width: 100%;
+            max-width: 210mm;
+            min-width: 210mm;
             min-height: 270mm;
             padding: 10mm 15mm;
             margin: 10mm auto;
@@ -177,7 +179,7 @@ $fontFamily = function_exists('sales_document_font_family_css')
             min-width: 210mm !important;
             min-height: auto !important;
             /* Match @media print padding so right edge is not clipped in capture. */
-            padding: 8mm 12mm !important;
+            padding: 5mm 8mm !important;
             box-sizing: border-box !important;
             overflow: visible !important;
         }
@@ -202,8 +204,7 @@ $fontFamily = function_exists('sales_document_font_family_css')
             font-weight: 400;
             padding: 8px 5px;
             vertical-align: middle;
-            word-break: break-word;
-            overflow-wrap: anywhere;
+            white-space: nowrap;
             background-color: #ffd700 !important;
             background: #ffd700 !important;
             color: #000 !important;
@@ -215,14 +216,29 @@ $fontFamily = function_exists('sales_document_font_family_css')
             padding: 8px 5px;
             border-bottom: 1px solid #eee !important;
             vertical-align: middle;
-            word-break: break-word;
-            overflow-wrap: anywhere;
+            word-break: normal;
+            overflow-wrap: break-word;
         }
         .o-table .num,
         .o-table th.num {
             text-align: right;
             white-space: nowrap;
             overflow: visible;
+        }
+        .ov-quote-items .ov-quote-item-image img {
+            width: 56px !important;
+            height: 56px !important;
+            max-width: 56px !important;
+            object-fit: cover;
+            display: block;
+            margin: 0 auto;
+        }
+        .ov-quote-items .ov-quote-item-name {
+            font-weight: 400;
+            overflow-wrap: break-word;
+        }
+        .ov-quote-items .ov-quote-item-description {
+            overflow-wrap: break-word;
         }
         .o-totals-table,
         .totals-table {
@@ -284,7 +300,7 @@ $fontFamily = function_exists('sales_document_font_family_css')
             print-color-adjust: exact !important;
             color-adjust: exact !important;
         }
-        /* Embed / iframe preview: fit page to iframe width (no transform clipping). */
+        /* Embed / mobile preview: keep true A4 width, then scale the page to the device. */
         body.embed-mode {
             overflow-x: hidden;
             overflow-y: auto;
@@ -292,23 +308,71 @@ $fontFamily = function_exists('sales_document_font_family_css')
             box-sizing: border-box;
         }
         body.embed-mode #pdf-content {
-            max-width: 100%;
-            width: 100%;
+            width: 210mm;
+            max-width: 210mm;
+            margin: 0 auto;
+            transform-origin: top center;
         }
         body.embed-mode .sheet-container,
         body.embed-mode .doc-sheet,
         body.embed-mode .spare-sheet {
-            width: 100% !important;
+            width: 210mm !important;
             max-width: 210mm !important;
+            min-width: 210mm !important;
             margin: 0 auto 12px !important;
-            padding: 8mm !important;
+            padding: 8mm 12mm !important;
+        }
+        @page {
+            size: A4;
+            /* Keep printer safe margin; sheet padding below adds even side breathing room. */
+            margin: 6mm;
         }
         @media print {
-            body { background: white; }
+            html, body,
+            html body.embed-mode {
+                background: white !important;
+                width: auto !important;
+                margin: 0 !important;
+                padding: 0 !important;
+                overflow: visible !important;
+            }
+            /* Beat body.embed-mode 210mm rules so Chrome does not scale-to-fit and leave side gaps. */
+            #pdf-content,
+            body.embed-mode #pdf-content {
+                width: 100% !important;
+                max-width: 100% !important;
+                min-width: 0 !important;
+                margin: 0 !important;
+                zoom: 1 !important;
+                transform: none !important;
+            }
             .sheet-container,
             .doc-sheet,
-            .spare-sheet { width: 100%; max-width: 100%; margin: 0; box-shadow: none; padding: 0; }
-            .no-print { display: none; }
+            .spare-sheet,
+            .truck-sheet,
+            .truck-sheet-second,
+            body.embed-mode .sheet-container,
+            body.embed-mode .doc-sheet,
+            body.embed-mode .spare-sheet,
+            body.embed-mode .truck-sheet,
+            body.embed-mode .truck-sheet-second {
+                width: 100% !important;
+                max-width: 100% !important;
+                min-width: 0 !important;
+                margin: 0 !important;
+                box-shadow: none !important;
+                /* Symmetric inset so the right columns (price/subtotal/logo) are not clipped. */
+                padding: 5mm 8mm !important;
+                zoom: 1 !important;
+                transform: none !important;
+                box-sizing: border-box !important;
+                overflow: visible !important;
+            }
+            .no-print { display: none !important; }
+            .o-table {
+                width: 100% !important;
+                table-layout: fixed !important;
+            }
             .o-table th,
             .spare-table th,
             .truck-table th {
@@ -321,9 +385,24 @@ $fontFamily = function_exists('sales_document_font_family_css')
                 background-color: #ffd700 !important;
                 background: #ffd700 !important;
                 color: #000 !important;
+                white-space: normal !important;
+                overflow-wrap: anywhere !important;
             }
             .o-table td {
                 border-bottom: 1px solid #eee !important;
+                overflow-wrap: break-word !important;
+            }
+            .o-table .num,
+            .o-table th.num {
+                white-space: nowrap !important;
+            }
+            .ov-quote-items .ov-quote-item-image img {
+                width: 48px !important;
+                height: 48px !important;
+                max-width: 48px !important;
+            }
+            .quot-company-block {
+                max-width: 42% !important;
             }
         }
     </style>
@@ -534,13 +613,59 @@ $fontFamily = function_exists('sales_document_font_family_css')
                 });
         }
 
+        function fitEmbedPreview() {
+            var root = document.getElementById('pdf-content');
+            if (!root || !document.body.classList.contains('embed-mode')) return;
+            if (document.body.classList.contains('pdf-mode')) return;
+
+            root.style.zoom = '';
+            root.style.transform = '';
+            root.style.width = '210mm';
+            root.style.maxWidth = '210mm';
+            root.style.marginLeft = 'auto';
+            root.style.marginRight = 'auto';
+
+            var pad = 16;
+            var avail = Math.max(160, window.innerWidth - pad);
+            var natural = Math.max(root.scrollWidth || 0, root.offsetWidth || 0, 1);
+            var scale = avail / natural;
+            if (!isFinite(scale) || scale <= 0) scale = 1;
+            scale = Math.min(1, Math.max(0.25, (avail - 1) / natural));
+            if (scale >= 0.995) return;
+
+            if (typeof root.style.zoom === 'string') {
+                root.style.zoom = String(scale);
+            } else {
+                root.style.transformOrigin = 'top center';
+                root.style.transform = 'scale(' + scale + ')';
+            }
+        }
+
+        function resetEmbedPreviewScale() {
+            var root = document.getElementById('pdf-content');
+            if (!root) return;
+            root.style.zoom = '';
+            root.style.transform = '';
+            root.style.width = '';
+            root.style.maxWidth = '';
+        }
+
         document.addEventListener('DOMContentLoaded', function () {
+            fitEmbedPreview();
+            window.addEventListener('resize', fitEmbedPreview);
+            window.addEventListener('orientationchange', fitEmbedPreview);
+            window.addEventListener('beforeprint', resetEmbedPreviewScale);
+            window.addEventListener('afterprint', fitEmbedPreview);
             <?php if ($auto_print): ?>
             downloadPDF();
             <?php elseif ($autoBrowserPrint): ?>
             window.setTimeout(function () {
-                try { window.focus(); window.print(); } catch (e) {}
-            }, 250);
+                try {
+                    resetEmbedPreviewScale();
+                    window.focus();
+                    window.print();
+                } catch (e) {}
+            }, 280);
             <?php endif; ?>
         });
     </script>

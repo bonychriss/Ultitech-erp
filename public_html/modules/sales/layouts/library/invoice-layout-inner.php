@@ -338,13 +338,15 @@ foreach ($items as $item) {
         ?? $item['notes']
         ?? 'Item'
     ));
-    $detail = trim((string) (
-        $item['description']
-        ?? $item['notes']
-        ?? $item['oem_number']
-        ?? $item['model_number']
-        ?? ''
-    ));
+    $detail = function_exists('sales_order_item_display_description')
+        ? sales_order_item_display_description($item)
+        : trim((string) (
+            $item['description']
+            ?? $item['notes']
+            ?? $item['oem_number']
+            ?? $item['model_number']
+            ?? ''
+        ));
     if ($detail === $name) {
         $detail = trim((string) ($item['oem_number'] ?? $item['model_number'] ?? $item['notes'] ?? ''));
         if ($detail === $name) {

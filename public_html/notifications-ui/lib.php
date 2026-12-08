@@ -697,6 +697,230 @@ function notificationsUiWrongInvoiceImages(array $n): array
 }
 
 /**
+ * Build a product thumbnail URL for notification cards.
+ *
+ * @return array{url:string,name:string}|null
+ */
+function notificationsUiProductImageEntry(int $productId, string $imageName = '', string $productName = ''): ?array
+{
+    if ($productId < 1 || !function_exists('app_url')) {
+        return null;
+    }
+    $file = basename(str_replace('\\', '/', trim($imageName)));
+    if ($file === '' || $file === '.') {
+        global $pdo;
+        if (!($pdo instanceof PDO)) {
+            return null;
+        }
+        try {
+            $prodCols = $pdo->query('SHOW COLUMNS FROM products')->fetchAll(PDO::FETCH_COLUMN) ?: [];
+            $imgCol = in_array('main_image', $prodCols, true)
+                ? 'main_image'
+                : (in_array('image', $prodCols, true) ? 'image' : '');
+            if ($imgCol === '') {
+                return null;
+            }
+            $st = $pdo->prepare("SELECT name, {$imgCol} AS image_name FROM products WHERE id = ? LIMIT 1");
+            $st->execute([$productId]);
+            $row = $st->fetch(PDO::FETCH_ASSOC) ?: null;
+            if (!$row) {
+                return null;
+            }
+            $file = basename(str_replace('\\', '/', trim((string) ($row['image_name'] ?? ''))));
+            if ($productName === '') {
+                $productName = trim((string) ($row['name'] ?? ''));
+            }
+        } catch (Throwable $e) {
+            return null;
+        }
+    }
+    if ($file === '' || $file === '.') {
+        return null;
+    }
+
+    return [
+        'url' => app_url('/stock/product_image.php?product_id=' . $productId . '&size=thumbnail&file=' . rawurlencode($file)),
+        'name' => $productName,
+    ];
+}
+
+/**
+ * Same-origin QR PNG URL for notification badges.
+ */
+function notificationsUiQrPngUrl(string $targetUrl, int $size = 96): string
+{
+    $targetUrl = trim($targetUrl);
+    if ($targetUrl === '') {
+        return '';
+    }
+    $size = max(72, min(240, $size));
+    if (function_exists('app_url')) {
+        return (string) app_url('/deliveries/qr.php?' . http_build_query([
+            'text' => $targetUrl,
+            'size' => $size,
+        ]));
+    }
+
+    return '/deliveries/qr.php?' . http_build_query([
+        'text' => $targetUrl,
+        'size' => $size,
+    ]);
+}
+
+/**
+ * Extract quote number from a notification row.
+ */
+function notificationsUiQuoteRequestNumber(array $n): string
+{
+    $blob = (string) ($n['title'] ?? '') . ' '
+        . (string) ($n['message'] ?? '') . ' '
+        . (string) ($n['link'] ?? '') . ' '
+        . (string) ($n['link_url'] ?? '');
+    if (!preg_match('/\b((?:QR|QT)-[A-Z0-9][A-Z0-9\-]+)\b/i', $blob, $match)) {
+        return '';
+    }
+
+    return strtoupper(trim((string) $match[1]));
+}
+
+/**
+ * Document-advertise QR image for a quote-request notification (bottom-right badge).
+ */
+function notificationsUiQuoteRequestQrUrl(array $n): string
+{
+    $quoteNumber = notificationsUiQuoteRequestNumber($n);
+    if ($quoteNumber === '') {
+        return '';
+    }
+    global $pdo;
+    if (!($pdo instanceof PDO)) {
+        return '';
+    }
+    try {
+        $st = $pdo->prepare(
+            "SELECT quote_number, source, payload
+             FROM website_quote_requests
+             WHERE quote_number = ?
+             LIMIT 1"
+        );
+        $st->execute([$quoteNumber]);
+        $row = $st->fetch(PDO::FETCH_ASSOC) ?: null;
+    } catch (Throwable $e) {
+        return '';
+    }
+    if (!$row) {
+        return '';
+    }
+
+    $payload = [];
+    $rawPayload = $row['payload'] ?? null;
+    if (is_string($rawPayload) && $rawPayload !== '') {
+        $decoded = json_decode($rawPayload, true);
+        if (is_array($decoded)) {
+            $payload = $decoded;
+        }
+    } elseif (is_array($rawPayload)) {
+        $payload = $rawPayload;
+    }
+
+    $docType = strtolower(trim((string) ($payload['doc_type'] ?? '')));
+    if ($docType === 'quote') {
+        $docType = 'quotation';
+    }
+    $docId = (int) ($payload['doc_id'] ?? 0);
+    $source = strtolower(trim((string) ($row['source'] ?? $payload['source'] ?? '')));
+
+    if ($docId > 0 && ($docType === 'invoice' || $docType === 'quotation')) {
+        $adLib = dirname(__DIR__) . '/modules/sales/includes/document-advertise-lib.php';
+        if (is_file($adLib)) {
+            require_once $adLib;
+        }
+        if (function_exists('sales_document_advertise_public_url')) {
+            $target = trim((string) sales_document_advertise_public_url($docType, $docId, $pdo, true));
+            $qrUrl = notificationsUiQrPngUrl($target, 96);
+            if ($qrUrl !== '') {
+                return $qrUrl;
+            }
+        }
+    }
+
+    if ($source === 'document_advertise' || $source === 'qr_advertise' || str_starts_with($quoteNumber, 'QR-')) {
+        $link = trim((string) ($n['link_url'] ?? $n['link'] ?? ''));
+        if ($link === '' && function_exists('salesQuoteRequestsNotifyLink')) {
+            $link = (string) salesQuoteRequestsNotifyLink($quoteNumber);
+        }
+        if ($link !== '') {
+            if (isset($link[0]) && $link[0] === '/' && function_exists('app_url')) {
+                $link = (string) app_url($link);
+            }
+            return notificationsUiQrPngUrl($link, 96);
+        }
+    }
+
+    return '';
+}
+
+/**
+ * Resolve product lead image for website / QR quote-request notifications.
+ *
+ * @param array<string,mixed> $n
+ * @return list<array{url:string,name:string,kind?:string}>
+ */
+function notificationsUiQuoteRequestImages(array $n): array
+{
+    $stored = trim((string) ($n['image_url'] ?? ''));
+    // Prefer a stored product thumb; ignore QR endpoint URLs from the earlier experiment.
+    if ($stored !== '' && stripos($stored, 'product_image.php') !== false) {
+        return [['url' => $stored, 'name' => trim((string) ($n['product_name'] ?? '')), 'kind' => 'product']];
+    }
+
+    $quoteNumber = notificationsUiQuoteRequestNumber($n);
+    if ($quoteNumber === '') {
+        return [];
+    }
+    global $pdo;
+    if (!($pdo instanceof PDO)) {
+        return [];
+    }
+    try {
+        $prodCols = $pdo->query('SHOW COLUMNS FROM products')->fetchAll(PDO::FETCH_COLUMN) ?: [];
+        $imgExpr = in_array('main_image', $prodCols, true)
+            ? 'p.main_image'
+            : (in_array('image', $prodCols, true) ? 'p.image' : "''");
+        $st = $pdo->prepare(
+            "SELECT q.product_id, q.product_name, {$imgExpr} AS image_name
+             FROM website_quote_requests q
+             LEFT JOIN products p ON p.id = q.product_id
+             WHERE q.quote_number = ?
+             LIMIT 1"
+        );
+        $st->execute([$quoteNumber]);
+        $row = $st->fetch(PDO::FETCH_ASSOC) ?: null;
+    } catch (Throwable $e) {
+        return [];
+    }
+    if (!$row) {
+        return [];
+    }
+
+    $entry = notificationsUiProductImageEntry(
+        (int) ($row['product_id'] ?? 0),
+        (string) ($row['image_name'] ?? ''),
+        trim((string) ($row['product_name'] ?? ''))
+    );
+    if ($entry) {
+        $entry['kind'] = 'product';
+        return [$entry];
+    }
+
+    if ($stored !== '' && stripos($stored, 'deliveries/qr.php') === false) {
+        return [['url' => $stored, 'name' => trim((string) ($row['product_name'] ?? '')), 'kind' => 'product']];
+    }
+
+    return [];
+}
+
+/**
  * @param array<string,mixed> $n
  * @return array<string,mixed>
  */
@@ -765,6 +989,9 @@ function notificationsUiNormalizeItem(array $n): array
     }
 
     $images = notificationsUiWrongInvoiceImages($n);
+    if ($images === []) {
+        $images = notificationsUiQuoteRequestImages($n);
+    }
 
     return [
         'id' => $compositeId,

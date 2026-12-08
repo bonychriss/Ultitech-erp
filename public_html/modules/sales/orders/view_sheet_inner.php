@@ -39,10 +39,13 @@ $docFontStack = function_exists('sales_document_font_family_css')
             </h1>
             <div class="quot-company-block" style="text-align: right;">
                 <?php 
+                    $hasCompanyLogo = !empty($company_settings['company_logo_url']) || !empty($company_settings['company_logo']);
                     $logoPath = !empty($company_settings['company_logo_url']) ? $company_settings['company_logo_url'] : '/assets/images/' . ($company_settings['company_logo'] ?: 'Untitled.jpg');
                 ?>
                 <img src="<?php echo htmlspecialchars((string) $logoPath, ENT_QUOTES, 'UTF-8'); ?>" alt="Company Logo" crossorigin="anonymous" style="max-height: 56px; max-width: 100%; height: auto; margin-bottom: 6px;" onerror="this.style.display='none'">
+                <?php if (!$hasCompanyLogo): ?>
                 <h5 class="mb-1 fw-bold"><?php echo htmlspecialchars($company_settings['company_name']); ?></h5>
+                <?php endif; ?>
                 <p class="text-muted mb-0" style="white-space: pre-line; color: #000;"><?php echo htmlspecialchars($company_settings['company_address']); ?><?php if(!empty($company_settings['company_location'])): ?>, <?php echo htmlspecialchars($company_settings['company_location']); ?><?php endif; ?></p>
                 <?php if(!empty($company_settings['company_tin'])): ?>
                     <p class="text-muted mb-0" style="color: #000;">TIN: <?php echo htmlspecialchars($company_settings['company_tin']); ?></p>
@@ -109,20 +112,20 @@ $docFontStack = function_exists('sales_document_font_family_css')
                 <table class="o-table ov-quote-items">
                     <thead>
                         <tr>
-                            <th class="num" style="width: 6%;">S/N</th>
-                            <th style="width: 10%;">Image</th>
-                            <th style="width: 16%;">Product</th>
-                            <th style="width: 29%;">Description</th>
-                            <th class="num" style="width: 10%;">Qty</th>
-                            <th class="num" style="width: 14.5%;">Unit Price</th>
-                            <th class="num" style="width: 14.5%;">Subtotal</th>
+                            <th style="width: 6%; text-align: center;">S/N</th>
+                            <th style="width: 11%; text-align: center;">Image</th>
+                            <th style="width: 19%;">Product</th>
+                            <th style="width: 25%;">Description</th>
+                            <th class="num" style="width: 8%;">Qty</th>
+                            <th class="num" style="width: 15.5%;">Unit Price</th>
+                            <th class="num" style="width: 15.5%;">Subtotal</th>
                         </tr>
                     </thead>
                     <tbody>
                         <?php foreach ($items as $itemIdx => $item): ?>
                             <tr style="page-break-inside: avoid; break-inside: avoid;">
-                                <td class="num ov-quote-item-number"><?php echo $itemIdx + 1; ?></td>
-                                <td class="ov-quote-item-image" style="padding: 4px 6px;">
+                                <td class="ov-quote-item-number"><?php echo $itemIdx + 1; ?></td>
+                                <td class="ov-quote-item-image">
                                     <?php 
                                         $pid = (int)($item['product_id'] ?? 0);
                                         $img = $item['main_image'] ?? '';
@@ -135,15 +138,20 @@ $docFontStack = function_exists('sales_document_font_family_css')
                                     ?>
                                         <img src="<?php echo htmlspecialchars($imgUrl, ENT_QUOTES, 'UTF-8'); ?>"
                                              crossorigin="anonymous"
-                                             style="width: 60px; height: 60px; object-fit: cover;"
+                                             alt=""
                                              onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
-                                        <div style="display: none; width: 60px; height: 60px; background: #eee; border-radius: 4px; align-items: center; justify-content: center; font-size: 10px; color: #aaa;">No Image</div>
+                                        <div style="display: none; width: 58px; height: 58px; margin: 0 auto; background: #f3f4f6; border: 1px solid #e5e7eb; border-radius: 6px; align-items: center; justify-content: center; font-size: 10px; color: #9ca3af;">No Image</div>
                                     <?php else: ?>
-                                        <div style="width: 60px; height: 60px; background: #eee; border-radius: 4px; display: flex; align-items: center; justify-content: center; font-size: 10px; color: #aaa;">No Image</div>
+                                        <div style="width: 58px; height: 58px; margin: 0 auto; background: #f3f4f6; border: 1px solid #e5e7eb; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 10px; color: #9ca3af;">No Image</div>
                                     <?php endif; ?>
                                 </td>
                                 <td class="ov-quote-item-name"><?php echo htmlspecialchars($item['product_name']); ?></td>
-                                <td class="ov-quote-item-description"><?php echo nl2br(htmlspecialchars($item['description'] ?? '')); ?></td>
+                                <td class="ov-quote-item-description"><?php
+                                    $desc = function_exists('sales_order_item_display_description')
+                                        ? sales_order_item_display_description(is_array($item) ? $item : [])
+                                        : trim((string) ($item['description'] ?? ''));
+                                    echo nl2br(htmlspecialchars($desc));
+                                ?></td>
                                 <td class="num ov-quote-item-quantity"><?php echo number_format($item['quantity'], 2); ?></td>
                                 <td class="num ov-quote-item-price"><?php echo number_format($item['unit_price'], 2); ?></td>
                                 <td class="num ov-quote-item-subtotal"><?php echo number_format((float) ($item['line_total'] ?? ((float) ($item['quantity'] ?? 0) * (float) ($item['unit_price'] ?? 0))), 2); ?></td>

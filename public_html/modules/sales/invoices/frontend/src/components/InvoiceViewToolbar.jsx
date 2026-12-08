@@ -220,7 +220,27 @@ export default function InvoiceViewToolbar({
               {' '}
               Actions
             </summary>
-            <div className="ov-mobile-panel">
+            {mobileActionsOpen ? (
+              <button
+                type="button"
+                className="ov-mobile-actions-backdrop"
+                aria-label="Close actions"
+                onClick={() => onMobileActionsToggle(false)}
+              />
+            ) : null}
+            <div className="ov-mobile-panel" role="menu" aria-label="Invoice actions">
+              <div className="ov-mobile-panel-handle" aria-hidden="true" />
+              <div className="ov-mobile-panel-header">
+                <strong>Actions</strong>
+                <button
+                  type="button"
+                  className="ov-mobile-panel-close"
+                  aria-label="Close"
+                  onClick={() => onMobileActionsToggle(false)}
+                >
+                  <i className="fas fa-times" aria-hidden="true" />
+                </button>
+              </div>
               {flags.can_edit && urls.edit ? (
                 <a className="ov-mobile-item ov-mobile-item--confirm" href={urls.edit}>
                   <i className="fas fa-edit" aria-hidden="true" />

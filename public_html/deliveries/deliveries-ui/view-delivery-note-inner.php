@@ -649,10 +649,14 @@ $dnThColor = isset($dnThColor) ? (string) $dnThColor : '#000000';
             $dnFooterSettings['company_website'] = (string) $publicBrand['website'];
         }
         // Prefer sales document footer helper (weblink + closing message) when available.
+        // Skip invoice/quote document QR — this sheet already has the feedback QR below.
         $dnFooterMessageFile = dirname(__DIR__, 2) . '/modules/sales/includes/document-footer-message.php';
         if (is_file($dnFooterMessageFile)) {
             $company_settings = $dnFooterSettings;
+            $docType = 'delivery_note';
+            $GLOBALS['__sales_document_skip_qr'] = true;
             include $dnFooterMessageFile;
+            unset($GLOBALS['__sales_document_skip_qr']);
         } elseif (!empty($publicBrand['website'])) {
             $dnWebsiteHref = trim((string) $publicBrand['website']);
             if ($dnWebsiteHref !== '' && !preg_match('#^https?://#i', $dnWebsiteHref)) {

@@ -52,13 +52,13 @@ if (!isset($_GET['print'])) {
             if (function_exists('erp_render_theme_toggle_html')) {
                 echo erp_render_theme_toggle_html();
             } else {
-                require __DIR__ . '/includes/partials/theme_toggle.php';
+                require dirname(__DIR__) . '/partials/theme_toggle.php';
             }
             ?>
             <a href="<?= $rootPath ?>logout.php" class="logout-btn">
                 <i class="fas fa-sign-out-alt"></i> Logout
             </a>
-            <?php require __DIR__ . '/includes/partials/header_notifications.php'; ?>
+            <?php require dirname(__DIR__) . '/partials/header_notifications.php'; ?>
         </div>
     </div>
 </header>

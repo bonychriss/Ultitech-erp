@@ -174,7 +174,27 @@ export default function PoViewToolbar({
               {' '}
               Actions
             </summary>
-            <div className="ov-mobile-panel">
+            {mobileActionsOpen ? (
+              <button
+                type="button"
+                className="ov-mobile-actions-backdrop"
+                aria-label="Close actions"
+                onClick={() => onMobileActionsToggle(false)}
+              />
+            ) : null}
+            <div className="ov-mobile-panel" role="menu" aria-label="Purchase order actions">
+              <div className="ov-mobile-panel-handle" aria-hidden="true" />
+              <div className="ov-mobile-panel-header">
+                <strong>Actions</strong>
+                <button
+                  type="button"
+                  className="ov-mobile-panel-close"
+                  aria-label="Close"
+                  onClick={() => onMobileActionsToggle(false)}
+                >
+                  <i className="fas fa-times" aria-hidden="true" />
+                </button>
+              </div>
               {flags.can_send_to_supplier ? (
                 <button type="button" className="ov-mobile-item ov-mobile-item--confirm" onClick={onSendToSupplier}>
                   Send to Supplier

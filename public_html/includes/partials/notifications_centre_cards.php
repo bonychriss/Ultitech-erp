@@ -471,6 +471,23 @@ foreach ($ncItems as $n):
         . ($voucherIdAttr > 0 ? ' data-voucher-id="' . (int) $voucherIdAttr . '"' : '')
         . ($voucherNoAttr !== '' ? ' data-voucher-no="' . htmlspecialchars($voucherNoAttr, ENT_QUOTES, 'UTF-8') . '"' : '')
         . (nc_is_voucher_action_notification($n) ? ' data-pv-action="1"' : '');
+    $thumbUrl = '';
+    $thumbAlt = '';
+    if (function_exists('notificationsUiQuoteRequestImages')) {
+        $imgs = notificationsUiQuoteRequestImages($n);
+        if ($imgs === [] && function_exists('notificationsUiWrongInvoiceImages')) {
+            $imgs = notificationsUiWrongInvoiceImages($n);
+        }
+        if (isset($imgs[0]['url']) && is_string($imgs[0]['url']) && $imgs[0]['url'] !== '') {
+            $thumbUrl = $imgs[0]['url'];
+            $thumbAlt = trim((string) ($imgs[0]['name'] ?? ''));
+        }
+    } else {
+        $storedImg = trim((string) ($n['image_url'] ?? ''));
+        if ($storedImg !== '' && stripos($storedImg, 'deliveries/qr.php') === false) {
+            $thumbUrl = $storedImg;
+        }
+    }
     if ($href !== ''): ?>
     <a href="<?= htmlspecialchars($href, ENT_QUOTES, 'UTF-8') ?>"
         class="<?= htmlspecialchars($classes, ENT_QUOTES, 'UTF-8') ?>"
@@ -480,9 +497,15 @@ foreach ($ncItems as $n):
     <article class="<?= htmlspecialchars($classes, ENT_QUOTES, 'UTF-8') ?>"
         <?= $cardDataAttrs ?>>
     <?php endif; ?>
+        <?php if ($thumbUrl !== ''): ?>
+        <span class="nc-card-thumb" aria-hidden="true">
+            <img src="<?= htmlspecialchars($thumbUrl, ENT_QUOTES, 'UTF-8') ?>" alt="<?= htmlspecialchars($thumbAlt, ENT_QUOTES, 'UTF-8') ?>" loading="lazy" decoding="async">
+        </span>
+        <?php else: ?>
         <span class="nc-card-icon nc-card-icon--<?= htmlspecialchars($tone, ENT_QUOTES, 'UTF-8') ?>" aria-hidden="true">
             <i class="<?= htmlspecialchars($iconFa, ENT_QUOTES, 'UTF-8') ?>"></i>
         </span>
+        <?php endif; ?>
         <div class="nc-card-body">
             <div class="nc-card-title-row">
                 <h3 class="nc-card-title"><?= htmlspecialchars((string) ($n['title'] ?? ''), ENT_QUOTES, 'UTF-8') ?></h3>

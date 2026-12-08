@@ -577,9 +577,22 @@ function salesInvoiceViewCollectSupportingDocuments(PDO $salesDb, int $revEntryI
     $seen = [];
     $rows = [];
 
-    $addPath = static function (string $rel, int $id = 0, string $sub = 'Payment proof') use (&$seen, &$rows): void {
+    // Payment proofs belong only under InvoicePaymentsCard (salesOrderViewCollectPayments).
+    $isPaymentProofPath = static function (string $rel): bool {
         $rel = ltrim(str_replace('\\', '/', $rel), '/');
-        if ($rel === '' || isset($seen[$rel])) {
+        if ($rel === '') {
+            return false;
+        }
+        if (stripos($rel, 'uploads/revenue/payments/') !== false) {
+            return true;
+        }
+
+        return (bool) preg_match('#(?:^|/)pay_\d+_\d+#i', $rel);
+    };
+
+    $addPath = static function (string $rel, int $id = 0, string $sub = 'Supporting document') use (&$seen, &$rows, $isPaymentProofPath): void {
+        $rel = ltrim(str_replace('\\', '/', $rel), '/');
+        if ($rel === '' || isset($seen[$rel]) || $isPaymentProofPath($rel)) {
             return;
         }
         $seen[$rel] = true;
@@ -609,59 +622,6 @@ function salesInvoiceViewCollectSupportingDocuments(PDO $salesDb, int $revEntryI
         }
     } elseif (!empty($entry['attachment'])) {
         $addPath((string) $entry['attachment'], 0, 'Supporting document');
-    }
-
-    $payDir = dirname(__DIR__, 4) . '/uploads/revenue/payments';
-    if (is_dir($payDir)) {
-        foreach (glob($payDir . '/pay_' . $revEntryId . '_*') ?: [] as $abs) {
-            if (!is_file($abs)) {
-                continue;
-            }
-            $addPath('uploads/revenue/payments/' . basename($abs), 0, 'Payment proof');
-        }
-    }
-
-    $txnPdbs = [];
-    if (isset($GLOBALS['pdo']) && $GLOBALS['pdo'] instanceof PDO) {
-        $txnPdbs[] = $GLOBALS['pdo'];
-    }
-    $txnPdbs[] = $salesDb;
-    foreach ($txnPdbs as $txnPdo) {
-        try {
-            // revenue_* rows key off revenue entry id; invoice_payment keys off invoice id.
-            $st = $txnPdo->prepare(
-                "SELECT description FROM account_transactions
-                 WHERE type = 'credit'
-                   AND (
-                     (reference_type IN ('revenue_collection', 'revenue_entry') AND reference_id = ?)
-                     OR (reference_type = 'invoice_payment' AND reference_id = ?)
-                   )
-                 ORDER BY id DESC
-                 LIMIT 50"
-            );
-            $invoiceIdForTxn = 0;
-            try {
-                $stInv = $salesDb->prepare('SELECT source_invoice_id FROM revenue_entries WHERE id = ? LIMIT 1');
-                $stInv->execute([$revEntryId]);
-                $invoiceIdForTxn = (int) $stInv->fetchColumn();
-            } catch (Throwable $e) {
-                $invoiceIdForTxn = 0;
-            }
-            $st->execute([$revEntryId, $invoiceIdForTxn > 0 ? $invoiceIdForTxn : $revEntryId]);
-            foreach ($st->fetchAll(PDO::FETCH_COLUMN) ?: [] as $desc) {
-                if (!is_string($desc) || $desc === '') {
-                    continue;
-                }
-                if (preg_match_all('/\[Attachment:\s*([^\]]+)\]/i', $desc, $m)) {
-                    foreach ($m[1] as $path) {
-                        $addPath(trim((string) $path), 0, 'Payment proof');
-                    }
-                }
-            }
-            break;
-        } catch (Throwable $e) {
-            continue;
-        }
     }
 
     $count = count($rows);

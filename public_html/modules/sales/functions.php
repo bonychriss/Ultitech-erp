@@ -2137,6 +2137,193 @@ function sales_document_show_image_column(?array $companySettings = null, string
 }
 
 /**
+ * Resolve whether the current sales document is an invoice or quotation for QR settings.
+ *
+ * @param array<string,mixed>|null $invoice
+ * @param string|null $docType Layout label such as INVOICE / QUOTATION / DELIVERY NOTE
+ */
+function sales_document_qr_kind(?array $invoice = null, ?string $docType = null): string
+{
+    $raw = strtoupper(trim((string) $docType));
+    if ($raw === 'INVOICE') {
+        return 'invoice';
+    }
+    if (in_array($raw, ['QUOTATION', 'QUOTE'], true)) {
+        return 'quotation';
+    }
+    if ($raw !== '' && !in_array($raw, ['SALES ORDER', 'ORDER'], true)) {
+        // Delivery notes and other non-sales printouts skip this QR.
+        return '';
+    }
+
+    $invoice = is_array($invoice) ? $invoice : [];
+    $number = (string) ($invoice['invoice_number'] ?? $invoice['order_number'] ?? $invoice['quote_number'] ?? '');
+    if (stripos($number, 'DN') !== false) {
+        return '';
+    }
+    if (stripos($number, 'INV') !== false) {
+        return 'invoice';
+    }
+    if (preg_match('/\b(QT|QUO|QUOTE|SO)\b/i', $number)) {
+        return 'quotation';
+    }
+    if (array_key_exists('balance_due', $invoice) && !array_key_exists('order_number', $invoice)) {
+        return 'invoice';
+    }
+    if (array_key_exists('order_number', $invoice) || array_key_exists('quote_number', $invoice)) {
+        return 'quotation';
+    }
+
+    return 'invoice';
+}
+
+/**
+ * Whether invoices / quotations should print the document QR code.
+ *
+ * @param array<string,mixed>|null $companySettings
+ * @param string $kind invoice|quotation|quote|''
+ */
+function sales_document_show_qr(?array $companySettings = null, string $kind = ''): bool
+{
+    $kind = strtolower(trim($kind));
+    if ($kind === 'quote') {
+        $kind = 'quotation';
+    }
+    if ($kind !== 'invoice' && $kind !== 'quotation') {
+        return false;
+    }
+    if (!is_array($companySettings)) {
+        return false;
+    }
+
+    $key = $kind === 'invoice' ? 'show_invoice_qr' : 'show_quotation_qr';
+    if (!array_key_exists($key, $companySettings)) {
+        return false;
+    }
+    $value = $companySettings[$key];
+    if ($value === null || $value === '') {
+        return false;
+    }
+
+    return ((int) $value) === 1;
+}
+
+/**
+ * Absolute URL encoded into the document QR.
+ * Modes: link (custom/website) or product_ad (public browse + request-price page).
+ *
+ * @param array<string,mixed>|null $companySettings
+ * @param array<string,mixed>|null $invoice Document row when rendering a specific printout
+ * @param string $kind invoice|quotation
+ */
+function sales_document_qr_target_url(?array $companySettings = null, ?array $invoice = null, string $kind = ''): string
+{
+    if (!is_array($companySettings)) {
+        return '';
+    }
+
+    $mode = strtolower(trim((string) ($companySettings['document_qr_mode'] ?? 'link')));
+    if ($mode === 'product_ad') {
+        $kind = strtolower(trim($kind));
+        if ($kind === 'quote') {
+            $kind = 'quotation';
+        }
+        if ($kind !== 'invoice' && $kind !== 'quotation') {
+            $kind = sales_document_qr_kind($invoice, null);
+        }
+        $docId = 0;
+        if (is_array($invoice)) {
+            $docId = (int) ($invoice['id'] ?? 0);
+        }
+        if ($docId > 0 && $kind !== '') {
+            $lib = __DIR__ . '/includes/document-advertise-lib.php';
+            if (is_file($lib)) {
+                require_once $lib;
+            }
+            if (function_exists('sales_document_advertise_public_url')) {
+                $adUrl = trim((string) sales_document_advertise_public_url($kind, $docId));
+                if ($adUrl !== '') {
+                    return $adUrl;
+                }
+            }
+        }
+        // Fall through to website/custom link if the ad URL cannot be built yet.
+    }
+
+    $candidates = [
+        trim((string) ($companySettings['document_qr_url'] ?? '')),
+        trim((string) ($companySettings['company_website'] ?? $companySettings['website'] ?? '')),
+    ];
+
+    $raw = '';
+    foreach ($candidates as $candidate) {
+        if ($candidate !== '') {
+            $raw = $candidate;
+            break;
+        }
+    }
+    if ($raw === '') {
+        return '';
+    }
+
+    if (!preg_match('#^https?://#i', $raw)) {
+        $raw = 'https://' . ltrim($raw, '/');
+    }
+
+    if (function_exists('deliveries_feedback_absolute_url')) {
+        $absolute = trim((string) deliveries_feedback_absolute_url($raw));
+        if ($absolute !== '') {
+            return $absolute;
+        }
+    }
+
+    return $raw;
+}
+
+/**
+ * PNG/data-URI/src for the document QR image.
+ */
+function sales_document_qr_image_src(string $targetUrl, int $size = 112): string
+{
+    $targetUrl = trim($targetUrl);
+    if ($targetUrl === '') {
+        return '';
+    }
+    $size = max(80, min(240, $size));
+
+    if (!function_exists('deliveries_feedback_qr_image_url')) {
+        $feedbackLib = dirname(__DIR__, 2) . '/deliveries/deliveries-ui/includes/delivery-feedback-lib.php';
+        if (is_file($feedbackLib)) {
+            require_once $feedbackLib;
+        }
+    }
+
+    if (function_exists('deliveries_feedback_qr_image_url')) {
+        $src = trim((string) deliveries_feedback_qr_image_url($targetUrl, $size));
+        if ($src !== '') {
+            return $src;
+        }
+    }
+
+    if (function_exists('app_url')) {
+        return (string) app_url('/deliveries/qr.php?' . http_build_query([
+            'text' => $targetUrl,
+            'size' => $size,
+        ]));
+    }
+
+    return 'https://quickchart.io/qr?' . http_build_query([
+        'text' => $targetUrl,
+        'size' => $size,
+        'margin' => 1,
+        'ecLevel' => 'M',
+        'dark' => '000000',
+        'light' => 'ffffff',
+        'format' => 'png',
+    ]);
+}
+
+/**
  * Accent color for library layout 12 (Purple Brand Name).
  * Used on title, pills, TOTAL bar, footer wave, and related accents.
  *
@@ -3945,6 +4132,8 @@ function sales_order_item_display_description(array $item): string
     if ($code !== '' && strcasecmp($code, $part) !== 0) {
         $desc = preg_replace('/\s*\[' . preg_quote($code, '/') . '\]\s*$/u', '', $desc) ?? $desc;
     }
+    // Drop auto product codes (PRD-/IMP-) even when products.product_code is missing on the row.
+    $desc = preg_replace('/\s*\[(?:PRD|IMP)-[^\]]+\]\s*$/iu', '', $desc) ?? $desc;
 
     return trim($desc);
 }

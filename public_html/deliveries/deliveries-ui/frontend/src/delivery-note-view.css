@@ -21,13 +21,12 @@
 
 @media (max-width: 767.98px) {
   .ov-document-wrap {
-    padding: 0.75rem 0.75rem 1.5rem;
+    padding: 0.7rem 0.45rem 1.4rem;
+    overflow-x: hidden;
   }
 
   .ov-document-wrap .page-container {
-    width: 100%;
-    min-height: auto;
-    padding: 10mm 12mm;
+    min-height: 0;
   }
 }
 
@@ -72,6 +71,8 @@
     position: relative !important;
     box-sizing: border-box !important;
     padding-bottom: 62mm !important;
+    zoom: 1 !important;
+    transform: none !important;
   }
 
   .ov-document-wrap .dn-closing {

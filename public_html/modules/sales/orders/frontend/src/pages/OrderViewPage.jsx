@@ -98,6 +98,15 @@ export default function OrderViewPage() {
   }, [deskCfg.module, deskCfg.order_id, loadData]);
 
   useEffect(() => {
+    if (!mobileActionsOpen) return undefined;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prev;
+    };
+  }, [mobileActionsOpen]);
+
+  useEffect(() => {
     if (!data?.document_font_family) return undefined;
 
     const links = [];

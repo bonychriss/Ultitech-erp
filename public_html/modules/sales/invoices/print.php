@@ -6,7 +6,7 @@
 @ini_set('display_errors', '0');
 require_once __DIR__ . '/../../../includes/config.php';
 require_once __DIR__ . '/../../../includes/functions.php';
-require_once __DIR__ . '/../includes/functions.php';
+require_once __DIR__ . '/../functions.php';
 require_once __DIR__ . '/includes/invoices-view-lib.php';
 require_once __DIR__ . '/../orders/includes/orders-view-lib.php';
 
@@ -104,6 +104,7 @@ $filename = 'Invoice_' . preg_replace('/[^\w.\-]+/', '_', $displayInvoiceNumber)
 <html lang="en">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <title><?php echo htmlspecialchars('Invoice ' . $displayInvoiceNumber); ?></title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
@@ -119,14 +120,15 @@ $filename = 'Invoice_' . preg_replace('/[^\w.\-]+/', '_', $displayInvoiceNumber)
         #pdf-content {
             max-width: 210mm;
             margin: 0 auto;
-            width: 100%;
+            width: 210mm;
             box-sizing: border-box;
         }
         .sheet-container,
         .doc-sheet,
         .spare-sheet {
             width: 210mm;
-            max-width: 100%;
+            max-width: 210mm;
+            min-width: 210mm;
             min-height: 270mm;
             padding: 10mm 15mm;
             margin: 10mm auto;
@@ -173,7 +175,7 @@ $filename = 'Invoice_' . preg_replace('/[^\w.\-]+/', '_', $displayInvoiceNumber)
             max-width: 210mm !important;
             min-width: 210mm !important;
             min-height: auto !important;
-            padding: 8mm 12mm !important;
+            padding: 5mm 8mm !important;
             box-sizing: border-box !important;
             overflow: visible !important;
         }
@@ -295,28 +297,69 @@ $filename = 'Invoice_' . preg_replace('/[^\w.\-]+/', '_', $displayInvoiceNumber)
             box-sizing: border-box;
         }
         body.embed-mode #pdf-content {
-            max-width: 100%;
-            width: 100%;
+            width: 210mm;
+            max-width: 210mm;
+            margin: 0 auto;
+            transform-origin: top center;
         }
         body.embed-mode .sheet-container,
         body.embed-mode .doc-sheet,
         body.embed-mode .spare-sheet {
-            width: 100% !important;
+            width: 210mm !important;
             max-width: 210mm !important;
+            min-width: 210mm !important;
             margin: 0 auto 12px !important;
-            padding: 8mm !important;
+            padding: 5mm 8mm !important;
+        }
+        @page {
+            size: A4;
+            margin: 6mm;
         }
         @media print {
-            body { background: white; }
+            body,
+            body.embed-mode {
+                background: white !important;
+                margin: 0 !important;
+                padding: 0 !important;
+                overflow: visible !important;
+            }
+            /* Beat body.embed-mode 210mm rules so Chrome does not scale-to-fit and leave side gaps. */
+            #pdf-content,
+            body.embed-mode #pdf-content {
+                width: 100% !important;
+                max-width: 100% !important;
+                min-width: 0 !important;
+                margin: 0 !important;
+                zoom: 1 !important;
+                transform: none !important;
+            }
             .sheet-container,
             .doc-sheet,
-            .spare-sheet { width: 100%; max-width: 100%; margin: 0; box-shadow: none; padding: 8mm 10mm; box-sizing: border-box; }
+            .spare-sheet,
+            .truck-sheet,
+            .truck-sheet-second,
+            body.embed-mode .sheet-container,
+            body.embed-mode .doc-sheet,
+            body.embed-mode .spare-sheet,
+            body.embed-mode .truck-sheet,
+            body.embed-mode .truck-sheet-second {
+                width: 100% !important;
+                max-width: 100% !important;
+                min-width: 0 !important;
+                margin: 0 !important;
+                box-shadow: none !important;
+                padding: 5mm 8mm !important;
+                zoom: 1 !important;
+                transform: none !important;
+                box-sizing: border-box !important;
+                overflow: visible !important;
+            }
             .sheet { min-height: 0 !important; }
             .quot-company-block {
                 margin-left: auto !important;
                 text-align: right !important;
             }
-            .no-print { display: none; }
+            .no-print { display: none !important; }
             .o-table th,
             .spare-table th,
             .truck-table th {
@@ -329,6 +372,7 @@ $filename = 'Invoice_' . preg_replace('/[^\w.\-]+/', '_', $displayInvoiceNumber)
                 background-color: #ffd700 !important;
                 background: #ffd700 !important;
                 color: #000 !important;
+                white-space: nowrap !important;
             }
             .o-table td {
                 border-bottom: 1px solid #eee !important;
@@ -541,13 +585,59 @@ $filename = 'Invoice_' . preg_replace('/[^\w.\-]+/', '_', $displayInvoiceNumber)
                 });
         }
 
+        function fitEmbedPreview() {
+            var root = document.getElementById('pdf-content');
+            if (!root || !document.body.classList.contains('embed-mode')) return;
+            if (document.body.classList.contains('pdf-mode')) return;
+
+            root.style.zoom = '';
+            root.style.transform = '';
+            root.style.width = '210mm';
+            root.style.maxWidth = '210mm';
+            root.style.marginLeft = 'auto';
+            root.style.marginRight = 'auto';
+
+            var pad = 16;
+            var avail = Math.max(160, window.innerWidth - pad);
+            var natural = Math.max(root.scrollWidth || 0, root.offsetWidth || 0, 1);
+            var scale = avail / natural;
+            if (!isFinite(scale) || scale <= 0) scale = 1;
+            scale = Math.min(1, Math.max(0.25, (avail - 1) / natural));
+            if (scale >= 0.995) return;
+
+            if (typeof root.style.zoom === 'string') {
+                root.style.zoom = String(scale);
+            } else {
+                root.style.transformOrigin = 'top center';
+                root.style.transform = 'scale(' + scale + ')';
+            }
+        }
+
+        function resetEmbedPreviewScale() {
+            var root = document.getElementById('pdf-content');
+            if (!root) return;
+            root.style.zoom = '';
+            root.style.transform = '';
+            root.style.width = '';
+            root.style.maxWidth = '';
+        }
+
         document.addEventListener('DOMContentLoaded', function () {
+            fitEmbedPreview();
+            window.addEventListener('resize', fitEmbedPreview);
+            window.addEventListener('orientationchange', fitEmbedPreview);
+            window.addEventListener('beforeprint', resetEmbedPreviewScale);
+            window.addEventListener('afterprint', fitEmbedPreview);
             <?php if ($auto_print): ?>
             downloadPDF();
             <?php elseif ($autoBrowserPrint): ?>
             window.setTimeout(function () {
-                try { window.focus(); window.print(); } catch (e) {}
-            }, 250);
+                try {
+                    resetEmbedPreviewScale();
+                    window.focus();
+                    window.print();
+                } catch (e) {}
+            }, 280);
             <?php endif; ?>
         });
     </script>

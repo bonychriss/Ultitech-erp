@@ -23,10 +23,26 @@ export function buildOrderPrintSrc(printUrl, { autoprint = false } = {}) {
  */
 export function printOrderDirect(printUrl) {
   const href = buildOrderPrintSrc(printUrl, { autoprint: true });
-  if (href) {
-    const win = window.open(href, 'ov-order-print', 'width=980,height=720');
-    if (win) return;
+  if (!href) {
+    try {
+      window.print();
+    } catch (err) {
+      console.error('On-page order print failed:', err);
+    }
+    return;
   }
+
+  // Mobile browsers often ignore popup size and squash the print page.
+  // Prefer a same-tab print desk that keeps true A4 layout + scale-to-fit.
+  const isNarrow = typeof window.matchMedia === 'function'
+    && window.matchMedia('(max-width: 900px)').matches;
+  if (isNarrow) {
+    window.location.assign(href);
+    return;
+  }
+
+  const win = window.open(href, 'ov-order-print', 'width=980,height=720');
+  if (win) return;
 
   try {
     window.print();

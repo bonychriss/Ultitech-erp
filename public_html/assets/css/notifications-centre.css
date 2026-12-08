@@ -259,6 +259,28 @@
     display: none;
 }
 
+/* Product thumb (replaces icon when available) */
+.nc-card-thumb {
+    position: relative;
+    flex: 0 0 auto;
+    width: 40px;
+    height: 40px;
+    margin: 0;
+    border-radius: 8px;
+    overflow: hidden;
+    align-self: flex-start;
+    background: #f3f4f6;
+    border: 1px solid rgba(15, 23, 42, 0.08);
+    box-shadow: none;
+}
+
+.nc-card-thumb img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
 /* Colored glyph icons ? no circle background */
 .nc-card-icon {
     position: relative;
@@ -422,6 +444,7 @@
     font-size: 0.8125rem;
     line-height: 1.55;
     color: #4b5563 !important;
+    white-space: pre-line;
 }
 
 .nc-card:not(.is-unread) .nc-card-message {

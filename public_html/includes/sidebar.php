@@ -217,7 +217,7 @@ $sidebarCompanyInitial = strtoupper(substr($sidebarCompanyName, 0, 1));
 // --- GENERATE SIDEBAR DATA ---
 $menuItems = [];
 $__expensesModuleUpdateBadge = null;
-$__expensesUpdateBadgePath = __DIR__ . '/modules/expenses/includes/update-badge.php';
+$__expensesUpdateBadgePath = dirname(__DIR__) . '/modules/expenses/includes/update-badge.php';
 if (is_file($__expensesUpdateBadgePath)) {
     require_once $__expensesUpdateBadgePath;
     $__expensesModuleUpdateBadge = expenses_module_update_badge();
@@ -329,7 +329,7 @@ if (!function_exists('sidebar_render_nav_icon')) {
         }
         $reactIcons = ['sack-dollar' => 'wallet', 'transactions-coin' => 'clipboard-list', 'transfer-bag' => 'arrows-right-left'];
         if (isset($reactIcons[$icon])) {
-            $reactIconsLib = __DIR__ . '/includes/sidebar_react_icons.php';
+            $reactIconsLib = __DIR__ . '/sidebar_react_icons.php';
             require_once is_file($reactIconsLib) ? $reactIconsLib : dirname(__DIR__) . '/includes/sidebar_react_icons.php';
             return sidebar_react_icon_svg($reactIcons[$icon]);
         }
@@ -510,7 +510,7 @@ switch ($active_module) {
     case 'website':
         addItem($menuItems, 'website-dashboard', 'Dashboard', 'layout-wtf', $prefix . 'website/dashboard');
         addItem($menuItems, 'web-services', 'webServices', 'globe', $prefix . 'website');
-        $quoteAccessLib = __DIR__ . '/modules/sales/quote-requests/includes/quote-requests-lib.php';
+        $quoteAccessLib = dirname(__DIR__) . '/modules/sales/quote-requests/includes/quote-requests-lib.php';
         if (is_file($quoteAccessLib)) {
             require_once $quoteAccessLib;
         }
@@ -541,7 +541,7 @@ switch ($active_module) {
         break;
 
     case 'crm':
-        $crmMarketNavFile = __DIR__ . '/modules/crm/includes/crm-market-nav.php';
+        $crmMarketNavFile = dirname(__DIR__) . '/modules/crm/includes/crm-market-nav.php';
         if (!is_file($crmMarketNavFile)) {
             $crmMarketNavFile = dirname(__DIR__) . '/modules/crm/includes/crm-market-nav.php';
         }
@@ -643,7 +643,7 @@ switch ($active_module) {
         }
 
         // New Accounting module (in-ERP upgrade) + classic hub fallback.
-        $__uaHelper = __DIR__ . '/includes/ultitech_accounting_bridge.php';
+        $__uaHelper = __DIR__ . '/ultitech_accounting_bridge.php';
         if (is_file($__uaHelper)) {
             require_once $__uaHelper;
         }
@@ -949,7 +949,7 @@ switch ($active_module) {
         $emailInboxBadge = null;
         try {
             if (!function_exists('email_module_pdo')) {
-                $emailBootstrap = __DIR__ . '/modules/email/includes/email_bootstrap.php';
+                $emailBootstrap = dirname(__DIR__) . '/modules/email/includes/email_bootstrap.php';
                 if (is_file($emailBootstrap)) {
                     require_once $emailBootstrap;
                 }
@@ -1900,7 +1900,7 @@ if (!isset($_GET['print'])) {
             $stmtUser->execute([(int)$_SESSION['user_id']]);
             $userData = $stmtUser->fetch(PDO::FETCH_ASSOC);
             if ($userData && !empty($userData['profile_photo'])) {
-                $avatarHelper = __DIR__ . '/includes/user-avatar.php';
+                $avatarHelper = __DIR__ . '/user-avatar.php';
                 if (is_file($avatarHelper)) {
                     require_once $avatarHelper;
                 }
@@ -2165,7 +2165,7 @@ if (!isset($_GET['print'])) {
     </ul>
 
     <?php if ($active_module === 'expenses'):
-        $expSidebarInsightsPartial = __DIR__ . '/modules/expenses/partials/sidebar_smart_insights.php';
+        $expSidebarInsightsPartial = dirname(__DIR__) . '/modules/expenses/partials/sidebar_smart_insights.php';
         if (is_file($expSidebarInsightsPartial)) {
             include $expSidebarInsightsPartial;
         }
@@ -2179,7 +2179,7 @@ if (!isset($_GET['print'])) {
         <li class="nav-item sidebar-notif-item">
             <?php
             $notifDisplayMode = 'sidebar';
-            require __DIR__ . '/includes/partials/header_notifications.php';
+            require __DIR__ . '/partials/header_notifications.php';
             unset($notifDisplayMode);
             ?>
         </li>
@@ -2190,7 +2190,7 @@ if (!isset($_GET['print'])) {
             if (function_exists('erp_render_theme_toggle_html')) {
                 echo erp_render_theme_toggle_html($themeToggleExtraClass, $themeToggleId);
             } else {
-                require __DIR__ . '/includes/partials/theme_toggle.php';
+                require __DIR__ . '/partials/theme_toggle.php';
             }
             unset($themeToggleExtraClass, $themeToggleId);
             ?>
@@ -2201,7 +2201,7 @@ if (!isset($_GET['print'])) {
     <?php
     // Google-style directing tip when opening Payment Vouchers with pending actions.
     // Kept outside the Quick block so it still boots even if that section is skipped.
-    $pvTurnCoachPartial = __DIR__ . '/includes/partials/pv_turn_coach.php';
+    $pvTurnCoachPartial = __DIR__ . '/partials/pv_turn_coach.php';
     if (is_file($pvTurnCoachPartial)) {
         require $pvTurnCoachPartial;
     }
@@ -2237,7 +2237,7 @@ html[data-theme="dark"] #native-sidebar .sidebar-header { background: transparen
 html[data-theme="dark"] #native-sidebar .logo-container img,
 html[data-theme="dark"] #native-sidebar .sidebar-header img.vv-logo-recolored { background: transparent !important; border-radius: 0 !important; padding: 0 !important; box-shadow: none !important; }
 </style>
-<script src="<?= htmlspecialchars(app_url('/assets/js/voucher-logo-dark.js')) ?>?v=<?= (int) @filemtime(__DIR__ . '/assets/js/voucher-logo-dark.js') ?>"></script>
+<script src="<?= htmlspecialchars(app_url('/assets/js/voucher-logo-dark.js')) ?>?v=<?= (int) @filemtime(dirname(__DIR__) . '/assets/js/voucher-logo-dark.js') ?>"></script>
 
 <!-- Theme Switcher Modal -->
 <div class="modal fade" id="themeModal" tabindex="-1" aria-hidden="true">
@@ -2498,4 +2498,4 @@ html[data-theme="dark"] #native-sidebar .sidebar-header img.vv-logo-recolored { 
     }
 </script>
 
-<?php require_once __DIR__ . '/includes/partials/favicon.php'; echo erp_favicon_script(); ?>
+<?php require_once __DIR__ . '/partials/favicon.php'; echo erp_favicon_script(); ?>

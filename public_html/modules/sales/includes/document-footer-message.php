@@ -3,6 +3,7 @@
  * Closing footer for invoices, quotations, and delivery notes.
  * Source of truth: Sales Settings → Document footer (document_footer_message).
  * Weblink (company_website) is used only when Document footer is empty.
+ * Also renders the optional document QR (Sales Settings → QR-code).
  */
 if (!isset($company_settings) || !is_array($company_settings)) {
     return;
@@ -14,10 +15,6 @@ $__dfmWebsite = trim((string) (
     ?? $company_settings['website']
     ?? ''
 ));
-
-if ($__dfmMessage === '' && $__dfmWebsite === '') {
-    return;
-}
 
 /**
  * @return array{href:string,label:string}|null
@@ -54,9 +51,7 @@ if ($__dfmMessage !== '') {
     $__dfmLink = $__dfmParseSite($__dfmWebsite);
 }
 
-if ($__dfmLink === null && $__dfmPlain === '') {
-    return;
-}
+if ($__dfmLink !== null || $__dfmPlain !== ''):
 ?>
 <div class="document-footer-closing avoid-break" style="margin-top: auto; padding-top: 14px; text-align: center; clear: both;">
     <?php if ($__dfmLink !== null): ?>
@@ -75,3 +70,13 @@ if ($__dfmLink === null && $__dfmPlain === '') {
         </div>
     <?php endif; ?>
 </div>
+<?php
+endif;
+
+// Delivery notes already render their own feedback QR; skip the invoice/quote document QR there.
+$__dfmSkipDocumentQr = !empty($GLOBALS['__sales_document_skip_qr'])
+    || (isset($docType) && strtolower(trim((string) $docType)) === 'delivery_note');
+$__dfmQrPartial = __DIR__ . '/document-qr.php';
+if (!$__dfmSkipDocumentQr && is_file($__dfmQrPartial)) {
+    include $__dfmQrPartial;
+}

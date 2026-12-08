@@ -186,10 +186,14 @@ body.inv-print-tour-step-print .ov-actions-dropdown {
   z-index: 1700 !important;
 }
 
-body.inv-print-tour-step-print .ov-actions-panel,
-body.inv-print-tour-step-print .ov-mobile-panel {
+body.inv-print-tour-step-print .ov-actions-panel {
   z-index: 1700 !important;
   position: absolute !important;
+}
+
+body.inv-print-tour-step-print .ov-mobile-panel {
+  z-index: 1700 !important;
+  position: fixed !important;
 }
 
 body.inv-print-tour-step-print .ov-action-bar-mobile {

@@ -10886,13 +10886,15 @@ function getNotificationCentreFeedPaged(int $limit = 20, int $offset = 0, bool $
             SELECT * FROM (
                 SELECT 'core' AS src, n.id, n.title, n.message, n.type, n.is_read,
                     COALESCE(n.updated_at, n.created_at) AS created_at,
-                    n.voucher_id, CAST(NULL AS CHAR(512)) AS link_url
+                    n.voucher_id, CAST(NULL AS CHAR(512)) AS link_url,
+                    CAST('' AS CHAR(512)) AS image_url
                 FROM notifications n
                 WHERE n.audience IN ('admin','all')
                    OR (n.audience IN ('user','all') AND n.user_id = ?)
                 UNION ALL
                 SELECT 'system' AS src, s.id, s.title, s.message, s.type, s.is_read, s.created_at,
-                    CAST(NULL AS SIGNED) AS voucher_id, COALESCE(s.link, '') AS link_url
+                    CAST(NULL AS SIGNED) AS voucher_id, COALESCE(s.link, '') AS link_url,
+                    COALESCE(s.image_url, '') AS image_url
                 FROM system_notifications s
                 WHERE s.user_id = ?
             ) AS u
@@ -10905,12 +10907,14 @@ function getNotificationCentreFeedPaged(int $limit = 20, int $offset = 0, bool $
             SELECT * FROM (
                 SELECT 'core' AS src, n.id, n.title, n.message, n.type, n.is_read,
                     COALESCE(n.updated_at, n.created_at) AS created_at,
-                    n.voucher_id, CAST(NULL AS CHAR(512)) AS link_url
+                    n.voucher_id, CAST(NULL AS CHAR(512)) AS link_url,
+                    CAST('' AS CHAR(512)) AS image_url
                 FROM notifications n
                 WHERE (n.audience IN ('user','all') AND (n.user_id = ? OR n.audience='all'))
                 UNION ALL
                 SELECT 'system' AS src, s.id, s.title, s.message, s.type, s.is_read, s.created_at,
-                    CAST(NULL AS SIGNED) AS voucher_id, COALESCE(s.link, '') AS link_url
+                    CAST(NULL AS SIGNED) AS voucher_id, COALESCE(s.link, '') AS link_url,
+                    COALESCE(s.image_url, '') AS image_url
                 FROM system_notifications s
                 WHERE s.user_id = ?
             ) AS u
@@ -18253,13 +18257,21 @@ function ensureNotificationsTable()
             created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
             FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
         )");
+        try {
+            $cols = $pdo->query('SHOW COLUMNS FROM system_notifications')->fetchAll(PDO::FETCH_COLUMN) ?: [];
+            if (!in_array('image_url', $cols, true)) {
+                $pdo->exec('ALTER TABLE system_notifications ADD COLUMN image_url VARCHAR(512) NULL AFTER link');
+            }
+        } catch (Throwable $e) {
+            // keep base table usable even if ALTER fails
+        }
         $ensured = true;
     } catch (PDOException $e) {
         error_log("Notifications Schema Error: " . $e->getMessage());
     }
 }
 
-function createSystemNotification($userId, $title, $message, $link = null, $type = 'info')
+function createSystemNotification($userId, $title, $message, $link = null, $type = 'info', $imageUrl = null)
 {
     global $pdo;
     ensureNotificationsTable();
@@ -18279,9 +18291,13 @@ function createSystemNotification($userId, $title, $message, $link = null, $type
             }
         }
     }
+    $imageUrl = is_string($imageUrl) ? trim($imageUrl) : '';
+    if (mb_strlen($imageUrl) > 512) {
+        $imageUrl = mb_substr($imageUrl, 0, 512);
+    }
     try {
-        $stmt = $pdo->prepare("INSERT INTO system_notifications (user_id, title, message, link, type) VALUES (?, ?, ?, ?, ?)");
-        $stmt->execute([$userId, $title, $message, $link, $type]);
+        $stmt = $pdo->prepare("INSERT INTO system_notifications (user_id, title, message, link, image_url, type) VALUES (?, ?, ?, ?, ?, ?)");
+        $stmt->execute([$userId, $title, $message, $link, $imageUrl !== '' ? $imageUrl : null, $type]);
         if ($userId > 0) {
             $resolved = null;
             if ($link !== null && $link !== '' && function_exists('resolveStoredNotificationLink')) {
@@ -18291,7 +18307,14 @@ function createSystemNotification($userId, $title, $message, $link = null, $type
         }
         return true;
     } catch (PDOException $e) {
-        return false;
+        // Older DBs without image_url: fall back.
+        try {
+            $stmt = $pdo->prepare("INSERT INTO system_notifications (user_id, title, message, link, type) VALUES (?, ?, ?, ?, ?)");
+            $stmt->execute([$userId, $title, $message, $link, $type]);
+            return true;
+        } catch (PDOException $e2) {
+            return false;
+        }
     }
 }
 

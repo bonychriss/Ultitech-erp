@@ -1362,8 +1362,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                                     <?php endif; ?>
                                     
                                     <div style="font-size: 10pt; color: #444; line-height: 1.5;">
-                                        <?php 
-                                        $description = !empty($item['description']) ? $item['description'] : ($item['product_description'] ?? '');
+                                        <?php
+                                        if (function_exists('sales_order_item_display_description')) {
+                                            $description = sales_order_item_display_description(is_array($item) ? $item : []);
+                                            if ($description === '') {
+                                                $description = trim((string) ($item['product_description'] ?? ''));
+                                            }
+                                        } else {
+                                            $description = !empty($item['description']) ? $item['description'] : ($item['product_description'] ?? '');
+                                        }
                                         echo nl2br(htmlspecialchars($description));
                                         ?>
                                     </div>

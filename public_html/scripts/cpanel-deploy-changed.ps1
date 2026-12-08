@@ -22,6 +22,16 @@ if (-not (Test-Path $git)) {
 }
 if (-not $git) { throw 'Git not found' }
 
+function Normalize-DeployRelPath {
+    param([string]$Path)
+    $rel = ($Path -replace '\\', '/').Trim().Trim('"').TrimStart('/')
+    # Repo root is often C:\xampp\htdocs while deploy root is ...\public_html.
+    if ($rel -match '^(?i)public_html/(.+)$') {
+        $rel = $Matches[1]
+    }
+    return $rel
+}
+
 function Get-FtpRemoteBase {
     $remote = '/public_html/ultimate'
     $localCmd = Join-Path $PSScriptRoot 'ftp-deploy.local.cmd'
@@ -83,7 +93,7 @@ function Resolve-DeployUpload {
 
         # Keep shared PHP/config/media on the parent app root, not under /ultimate/.
         # accounting/* and erp/* are rewritten from /ultimate/... to ../... (see ultimate/.htaccess).
-        if ($rel -match '^(includes|accounting|erp|erp-laravel|modules|assets|vendor|letterhead|home-ui|weekly-tasks-ui|weekly_tasks|select-module-ui|ultitech-accounting)/' -or $rel -match '^env(\.|$)') {
+        if ($rel -match '^(includes|accounting|erp|erp-laravel|modules|assets|vendor|letterhead|home-ui|weekly-tasks-ui|weekly_tasks|select-module-ui|ultitech-accounting|notifications-ui|virtualfit_-spatial-try-on)/' -or $rel -match '^env(\.|$)') {
             return @(
                 @{ Local = $rel; RemoteBase = $parentBase; Remote = $rel }
             )
@@ -108,16 +118,18 @@ $ErrorActionPreference = $prevEap
 
 if ($IncludeWorkingTree) {
     $changed = @()
-    $status = & $git status --porcelain --untracked-files=normal
+    # -uall so files inside new folders (not just the folder name) are uploaded.
+    $status = & $git status --porcelain --untracked-files=all
     foreach ($line in $status) {
         if (-not $line) { continue }
         $path = $line.Substring(3).Trim().Trim('"')
         if ($path -match ' -> ') { $path = ($path -split ' -> ')[-1] }
-        $path = $path -replace '\\', '/'
-        $changed += $path
+        $changed += (Normalize-DeployRelPath $path)
     }
 } else {
-    $changed = & $git diff --name-only --diff-filter=ACMRT "$SinceCommit" HEAD
+    $changed = @(& $git diff --name-only --diff-filter=ACMRT "$SinceCommit" HEAD) | ForEach-Object {
+        Normalize-DeployRelPath $_
+    }
 }
 if (-not $changed) {
     Write-Host 'No changed files to deploy.'
@@ -128,10 +140,16 @@ $files = $changed | Where-Object {
     $_ -and
     (Test-Path (Join-Path $root $_)) -and
     -not (Test-Path (Join-Path $root $_) -PathType Container) -and
-    $_ -notmatch '(^|/)(node_modules|vendor|\.git)(/|$)' -and
+    $_ -notmatch '(^|/)(node_modules|vendor|\.git|\.aistudio)(/|$)' -and
     $_ -notmatch '(^|/)tests(/|$)' -and
     $_ -notmatch '(^|/)_tmp_' -and
-    $_ -notmatch '\.(exe|zip|7z|sql|md|gif|HEIC)$'
+    $_ -notmatch '^_[^/]+$' -and
+    $_ -notmatch '(^|/)src/.*\.(tsx?|jsx?)$' -and
+    $_ -notmatch '\.(exe|zip|7z|sql|md|gif|HEIC|example)$' -and
+    $_ -ne '.gitignore' -and
+    $_ -ne 'package.json' -and
+    $_ -ne 'metadata.json' -and
+    $_ -notmatch '(^|/)package-lock\.json$'
 }
 
 if (-not $files) {

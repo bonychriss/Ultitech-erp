@@ -444,33 +444,121 @@ function salesQuoteRequestsNotifyLink(string $quoteNumber = ''): string
     return '/' . ltrim($path, '/');
 }
 
-function salesQuoteRequestsNotifyNew(string $quoteNumber, string $customerName = '', int $itemCount = 0, ?PDO $pdo = null): void
-{
+/**
+ * @param array{
+ *   product_name?:string,
+ *   quantity?:int|float,
+ *   when?:string,
+ *   source?:string,
+ *   title?:string
+ * } $details
+ */
+function salesQuoteRequestsNotifyNew(
+    string $quoteNumber,
+    string $customerName = '',
+    int $itemCount = 0,
+    ?PDO $pdo = null,
+    array $details = []
+): void {
     $quoteNumber = trim($quoteNumber);
     if ($quoteNumber === '') {
         return;
     }
     $customerName = trim($customerName);
     $itemCount = max(0, $itemCount);
-    $title = 'New website quote request';
-    $parts = [$quoteNumber];
-    if ($customerName !== '') {
-        $parts[] = $customerName;
+    $productName = trim((string) ($details['product_name'] ?? ''));
+    // Repair common range corruption (6MM?32MM → 6MM–32MM).
+    if ($productName !== '') {
+        $productName = preg_replace('/(\d)\?(?=\d)/u', "$1\u{2013}", $productName) ?? $productName;
     }
-    if ($itemCount > 0) {
-        $parts[] = $itemCount === 1 ? '1 item' : ($itemCount . ' items');
+    $qty = isset($details['quantity']) ? (float) $details['quantity'] : 0.0;
+    $whenRaw = trim((string) ($details['when'] ?? ''));
+    $source = strtolower(trim((string) ($details['source'] ?? 'website')));
+    $whenTs = $whenRaw !== '' ? strtotime($whenRaw) : false;
+    if ($whenTs === false) {
+        $whenTs = time();
     }
-    $message = implode(' � ', $parts);
+    $whenLabel = date('d M Y', $whenTs) . ' at ' . date('H:i', $whenTs);
+
+    $title = trim((string) ($details['title'] ?? ''));
+    if ($title === '') {
+        $title = ($source === 'document_advertise' || $source === 'qr_advertise')
+            ? 'New QR quote request'
+            : 'New website quote request';
+    }
+
+    $who = $customerName !== '' ? $customerName : 'Customer';
+    $qtyLabel = '';
+    if ($qty > 0) {
+        $qtyLabel = (abs($qty - round($qty)) < 0.001)
+            ? (string) (int) round($qty)
+            : rtrim(rtrim(number_format($qty, 2, '.', ''), '0'), '.');
+    } elseif ($itemCount > 0) {
+        $qtyLabel = (string) $itemCount;
+    }
+
+    if ($productName !== '') {
+        $forWhat = ($qtyLabel !== '' ? ($qtyLabel . " \u{00D7} ") : '') . $productName;
+    } elseif ($qtyLabel !== '') {
+        $forWhat = ((int) $qtyLabel === 1) ? '1 item' : ($qtyLabel . ' items');
+    } else {
+        $forWhat = 'a product';
+    }
+
+    $message = $who . ' is requesting a quotation for ' . $forWhat . '.'
+        . "\n"
+        . 'Received: ' . $whenLabel
+        . " \u{00B7} Reference: " . $quoteNumber;
     $link = salesQuoteRequestsNotifyLink($quoteNumber);
+
+    $imageUrl = trim((string) ($details['image_url'] ?? ''));
+    $productId = (int) ($details['product_id'] ?? 0);
+
+    $notifLib = dirname(__DIR__, 4) . '/notifications-ui/lib.php';
+    if (!function_exists('notificationsUiProductImageEntry') && is_file($notifLib)) {
+        require_once $notifLib;
+    }
+
+    // Store the product thumb (not the document QR) beside the notification.
+    if ($imageUrl === '' || stripos($imageUrl, 'deliveries/qr.php') !== false) {
+        $imageUrl = '';
+        if ($productId > 0 && function_exists('notificationsUiProductImageEntry')) {
+            $entry = notificationsUiProductImageEntry($productId, '', $productName);
+            if (is_array($entry) && !empty($entry['url'])) {
+                $imageUrl = (string) $entry['url'];
+            }
+        }
+        if ($imageUrl === '' && function_exists('notificationsUiQuoteRequestImages')) {
+            $resolved = notificationsUiQuoteRequestImages([
+                'title' => $title,
+                'message' => $message,
+                'link' => $link,
+                'image_url' => '',
+            ]);
+            if (!empty($resolved[0]['url'])) {
+                $imageUrl = (string) $resolved[0]['url'];
+            }
+        }
+    }
 
     $recipients = salesQuoteRequestsNotifyRecipientIds($pdo);
     if ($recipients === []) {
+        // Fallback so admins still see something in the bell when no ACL list is configured.
+        if (function_exists('createNotification')) {
+            createNotification([
+                'user_id' => null,
+                'audience' => 'all',
+                'title' => $title,
+                'message' => $message,
+                'type' => 'info',
+            ]);
+        }
         return;
     }
 
     foreach ($recipients as $userId) {
         if (function_exists('createSystemNotification')) {
-            createSystemNotification($userId, $title, $message, $link, 'info');
+            createSystemNotification($userId, $title, $message, $link, 'info', $imageUrl !== '' ? $imageUrl : null);
             continue;
         }
         if (function_exists('createNotification')) {

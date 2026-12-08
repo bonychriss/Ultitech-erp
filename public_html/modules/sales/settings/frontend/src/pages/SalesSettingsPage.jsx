@@ -190,15 +190,12 @@ function normalizeQrPreviewUrl(value) {
 function qrPreviewImageUrl(targetUrl) {
   const text = normalizeQrPreviewUrl(targetUrl);
   if (!text) return '';
-  return `https://quickchart.io/qr?${new URLSearchParams({
-    text,
-    size: '144',
-    margin: '1',
-    ecLevel: 'M',
-    dark: '000000',
-    light: 'ffffff',
-    format: 'png',
-  }).toString()}`;
+  const params = new URLSearchParams({ text, size: '112' });
+  try {
+    return new URL(`/modules/sales/document-qr-image.php?${params.toString()}`, window.location.origin).toString();
+  } catch {
+    return `/modules/sales/document-qr-image.php?${params.toString()}`;
+  }
 }
 
 function yearlyFromMonthly(amount) {
@@ -2286,7 +2283,7 @@ export default function SalesSettingsPage() {
                   }
                   return (
                     <div className="ss-qr-preview">
-                      <img src={previewSrc} alt="QR code preview" width={120} height={120} />
+                      <img src={previewSrc} alt="QR code preview" width={96} height={96} />
                       <div className="ss-qr-preview-meta">
                         <strong>
                           {settings.document_qr_caption

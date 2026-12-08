@@ -186,14 +186,55 @@ $docFontImport = function_exists('sales_document_font_import_css')
         }
     }
 
-    .spare-sheet > .document-footer-closing {
+    .spare-sheet > .spare-doc-end {
         margin-top: auto !important;
         padding-top: 16px;
+        padding-bottom: 4px;
         flex-shrink: 0;
+        display: block !important;
+        position: relative;
+        width: 100%;
+        box-sizing: border-box;
+        text-align: center;
+        min-height: 128px;
+    }
+
+    .spare-sheet > .spare-doc-end > .document-footer-closing {
+        margin-top: 0 !important;
+        padding-top: 0 !important;
+        padding-left: 0;
+        padding-right: 140px;
+        width: 100%;
+        text-align: center !important;
+    }
+
+    .spare-sheet .document-qr-block {
+        display: block !important;
+        visibility: visible !important;
+        opacity: 1 !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        text-align: center !important;
+        position: absolute !important;
+        right: 0;
+        bottom: 0;
+        z-index: 6;
+    }
+
+    .spare-sheet .document-qr-image {
+        width: 96px !important;
+        height: 96px !important;
+        max-width: 96px !important;
+        max-height: 96px !important;
+        min-width: 96px !important;
+        min-height: 96px !important;
+        display: block !important;
+        object-fit: contain !important;
+        background: #fff !important;
     }
 
     @media print {
-        .spare-sheet > .document-footer-closing {
+        .spare-sheet > .spare-doc-end {
             position: absolute;
             left: 10mm;
             right: 10mm;
@@ -974,11 +1015,7 @@ $docFontImport = function_exists('sales_document_font_import_css')
     </table>
 
     <?php
-    $spareTaxAmt = (float) ($invoice['tax_amount'] ?? 0);
     $spareGrandAmt = (float) ($invoice['total_amount'] ?? 0);
-    $spareSubAmt = array_key_exists('subtotal', $invoice) && $invoice['subtotal'] !== null && $invoice['subtotal'] !== ''
-        ? (float) $invoice['subtotal']
-        : ($spareGrandAmt - $spareTaxAmt);
     $spareFmtAmt = static function (float $amount) use ($spareDualMoney): string {
         if ($spareDualMoney) {
             return (string) ($spareDualMoney)($amount);
@@ -989,10 +1026,6 @@ $docFontImport = function_exists('sales_document_font_import_css')
     <div class="spare-footer-area avoid-break">
         <div class="spare-totals-container">
             <table class="spare-totals-table">
-                <tr>
-                    <td class="spare-label-col">Subtotal</td>
-                    <td><?= $spareFmtAmt($spareSubAmt) ?></td>
-                </tr>
                 <tr class="row-total">
                     <td class="spare-label-col">Total</td>
                     <td><?= $spareFmtAmt($spareGrandAmt) ?></td>
@@ -1037,10 +1070,28 @@ $docFontImport = function_exists('sales_document_font_import_css')
             && sales_document_has_settings_second_page($company_settings);
         ?>
         <?php if (!$spareMoveFooterToPage2): ?>
+        <?php
+        $spareOrderTerms = trim((string) (
+            $invoice['terms_conditions']
+            ?? $invoice['notes']
+            ?? ''
+        ));
+        $spareTermsText = $spareOrderTerms !== ''
+            ? $spareOrderTerms
+            : trim((string) ($company_settings['spare_terms'] ?? ''));
+        $spareValidityText = trim((string) ($company_settings['spare_validity'] ?? ''));
+        ?>
+        <?php if ($spareTermsText !== '' || $spareValidityText !== ''): ?>
         <div class="spare-terms">
-            <?= nl2br(htmlspecialchars($company_settings['spare_terms'] ?? '')) ?><br>
-            <?= htmlspecialchars($company_settings['spare_validity'] ?? '') ?>
+            <?php if ($spareTermsText !== ''): ?>
+            <?= nl2br(htmlspecialchars($spareTermsText)) ?>
+            <?php endif; ?>
+            <?php if ($spareValidityText !== ''): ?>
+            <?php if ($spareTermsText !== ''): ?><br><?php endif; ?>
+            <?= htmlspecialchars($spareValidityText) ?>
+            <?php endif; ?>
         </div>
+        <?php endif; ?>
 
         <?php
         $spareThanksNote = trim((string) ($company_settings['spare_thanks_note'] ?? ''));
@@ -1068,7 +1119,31 @@ $docFontImport = function_exists('sales_document_font_import_css')
 
     </div>
 
-    <?php if (!empty($document_footer_closing)) { include __DIR__ . '/../../includes/document-footer-message.php'; } ?>
+    <div class="spare-doc-end avoid-break">
+        <?php
+        // Always include so QR can render even when the closing footer line is empty/hidden.
+        $__spareKeepFooterClosing = !empty($document_footer_closing);
+        if (!$__spareKeepFooterClosing) {
+            // Suppress only the text footer; document-footer-message.php still emits QR.
+            $company_settings = is_array($company_settings ?? null) ? $company_settings : [];
+            $__spareFooterBackup = $company_settings['document_footer_message'] ?? null;
+            $__spareWebsiteBackup = $company_settings['company_website'] ?? ($company_settings['website'] ?? null);
+            $company_settings['document_footer_message'] = '';
+            $company_settings['company_website'] = '';
+            $company_settings['website'] = '';
+        }
+        include __DIR__ . '/../../includes/document-footer-message.php';
+        if (!$__spareKeepFooterClosing) {
+            if ($__spareFooterBackup !== null) {
+                $company_settings['document_footer_message'] = $__spareFooterBackup;
+            }
+            if ($__spareWebsiteBackup !== null) {
+                $company_settings['company_website'] = $__spareWebsiteBackup;
+                $company_settings['website'] = $__spareWebsiteBackup;
+            }
+        }
+        ?>
+    </div>
 </div>
 <?php if (!empty($spareMoveFooterToPage2)): ?>
 <?php

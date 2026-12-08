@@ -21,7 +21,7 @@ $GLOBALS['_erp_header_style_linked'] = true;
     <?= dashboardDeskShellHeadExtras() ?>
     <?= $dashboardHeadMarkup ?>
 </head>
-<body class="dashboard sales-dashboard page-exp-desk exp-dashboard-page page-sales-dashboard-desk<?= !empty($isStatisticsDesk) ? ' page-sales-statistics-desk' : '' ?>">
+<body class="dashboard sales-dashboard page-sales-module page-exp-desk exp-dashboard-page page-sales-dashboard-desk<?= !empty($isStatisticsDesk) ? ' page-sales-statistics-desk' : '' ?>">
 
 <?php include __DIR__ . '/../../../includes/header_employee.php'; ?>
 
@@ -32,9 +32,45 @@ body.page-sales-dashboard-desk #erp-auto-breadcrumb {
 }
 body.page-sales-dashboard-desk .employee-header--exp-desk .employee-header-page-heading {
     display: flex !important;
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    gap: 0.2rem !important;
     margin-left: 0 !important;
     min-width: 0;
     flex: 1 1 auto;
+}
+body.page-sales-dashboard-desk .employee-header--exp-desk .employee-header-page-subtitle {
+    display: flex !important;
+    gap: 0 !important;
+    align-items: center;
+    margin: 0 !important;
+    line-height: 1.3 !important;
+}
+body.page-sales-dashboard-desk .employee-header--exp-desk .sales-desk-breadcrumb,
+body.page-sales-dashboard-desk .employee-header--exp-desk .sales-stat-breadcrumb {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem;
+    margin: 0;
+    padding: 0;
+    font-size: 0.8rem;
+    line-height: 1.3;
+}
+body.page-sales-dashboard-desk .employee-header--exp-desk .vv-breadcrumb-link {
+    color: #64748b !important;
+    font-weight: 500;
+    text-decoration: none !important;
+}
+body.page-sales-dashboard-desk .employee-header--exp-desk .vv-breadcrumb-link:hover {
+    color: #0f172a !important;
+}
+body.page-sales-dashboard-desk .employee-header--exp-desk .vv-breadcrumb-sep {
+    color: #cbd5e1;
+}
+body.page-sales-dashboard-desk .employee-header--exp-desk .vv-breadcrumb-current {
+    color: #475569;
+    font-weight: 600;
 }
 body.page-sales-statistics-desk .employee-header.employee-header--exp-desk {
     position: relative !important;

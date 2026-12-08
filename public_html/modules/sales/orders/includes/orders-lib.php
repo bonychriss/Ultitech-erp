@@ -377,12 +377,13 @@ function salesOrdersDeskHeaderSubtitle(string $module, string $currentPage): str
 {
     $homeUrl = function_exists('company_url') ? company_url('select-module') : '/select-module';
     $salesUrl = sales_module_url('index.php', ['module' => $module]);
-    return '<span class="vv-breadcrumb" role="navigation" aria-label="Breadcrumb">'
-        . '<a class="vv-breadcrumb-link" href="' . htmlspecialchars($homeUrl, ENT_QUOTES, 'UTF-8') . '">Home</a>'
+    return '<nav class="vv-breadcrumb sales-desk-breadcrumb" aria-label="Breadcrumb">'
+        . '<a class="vv-breadcrumb-link erp-nav-back-ignore" href="' . htmlspecialchars($homeUrl, ENT_QUOTES, 'UTF-8') . '">Home</a>'
         . '<span class="vv-breadcrumb-sep">/</span>'
-        . '<a class="vv-breadcrumb-link" href="' . htmlspecialchars($salesUrl, ENT_QUOTES, 'UTF-8') . '">Sales</a>'
-        . '<span class="vv-breadcrumb-sep">/</span><span class="vv-breadcrumb-current">'
-        . htmlspecialchars($currentPage, ENT_QUOTES, 'UTF-8') . '</span></span>';
+        . '<a class="vv-breadcrumb-link erp-nav-back-ignore" href="' . htmlspecialchars($salesUrl, ENT_QUOTES, 'UTF-8') . '">Sales</a>'
+        . '<span class="vv-breadcrumb-sep">/</span>'
+        . '<span class="vv-breadcrumb-current">'
+        . htmlspecialchars($currentPage, ENT_QUOTES, 'UTF-8') . '</span></nav>';
 }
 
 /**

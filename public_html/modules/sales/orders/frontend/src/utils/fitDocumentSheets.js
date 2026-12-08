@@ -63,8 +63,8 @@ export function fitDocumentSheets(root) {
       return;
     }
 
-    // Leave a small safety margin so subpixel rounding never clips the right edge.
-    scale = Math.max(0.2, (avail - 3) / naturalW);
+    // Leave a safety margin so subpixel rounding never clips the right-side QR.
+    scale = Math.max(0.2, (avail - 12) / naturalW);
     sheet.setAttribute(FIT_ATTR, scale.toFixed(4));
 
     if (supportsZoom) {

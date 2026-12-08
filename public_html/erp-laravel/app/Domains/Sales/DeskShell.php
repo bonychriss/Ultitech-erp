@@ -141,7 +141,7 @@ final class DeskShell
 
         return [
             'pageTitle' => $title,
-            'bodyClass' => trim($bodyClass . ' page-erp-laravel'),
+            'bodyClass' => trim($bodyClass . ' page-sales-module page-erp-laravel'),
             'headMarkup' => $headMarkup,
             'footerScripts' => $footerScripts,
             'employeeHeaderTitle' => $headerTitle,
@@ -166,6 +166,12 @@ final class DeskShell
             if (function_exists('erp_dark_theme_css_url')) {
                 $parts[] = '<link rel="stylesheet" id="erp-dark-theme" href="' . htmlspecialchars(erp_dark_theme_css_url(), ENT_QUOTES, 'UTF-8') . '">';
             }
+            $lightSidebarPath = rtrim((string) config('erp.app_root'), '\\/') . '/modules/sales/includes/sales-light-sidebar.css';
+            $parts[] = '<link rel="stylesheet" href="' . htmlspecialchars(
+                app_url('/modules/sales/includes/sales-light-sidebar.css') . '?v=' . (is_file($lightSidebarPath) ? (string) filemtime($lightSidebarPath) : (string) time()),
+                ENT_QUOTES,
+                'UTF-8'
+            ) . '">';
         }
 
         return implode("\n", $parts) . "\n";

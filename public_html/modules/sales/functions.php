@@ -2281,15 +2281,403 @@ function sales_document_qr_target_url(?array $companySettings = null, ?array $in
 }
 
 /**
- * PNG/data-URI/src for the document QR image.
+ * Resolve a local disk path for the company logo (for QR center overlay).
+ *
+ * @param array<string,mixed>|null $companySettings
  */
-function sales_document_qr_image_src(string $targetUrl, int $size = 112): string
+function sales_document_qr_logo_disk_path(?array $companySettings = null): string
+{
+    $candidates = [];
+    if (is_array($companySettings)) {
+        foreach (['company_logo_path', 'company_logo', 'logo'] as $key) {
+            $raw = trim((string) ($companySettings[$key] ?? ''));
+            if ($raw !== '') {
+                $candidates[] = $raw;
+            }
+        }
+        $logoUrl = trim((string) ($companySettings['company_logo_url'] ?? ''));
+        if ($logoUrl !== '' && preg_match('#/(assets/|uploads/|stock/)#i', $logoUrl, $m)) {
+            $pos = stripos($logoUrl, $m[1]);
+            if ($pos !== false) {
+                $candidates[] = substr($logoUrl, $pos);
+            }
+        }
+    }
+
+    if (function_exists('getCompanyLogoUrl')) {
+        $url = trim((string) getCompanyLogoUrl());
+        if ($url !== '' && preg_match('#/(assets/|uploads/|stock/)#i', $url, $m)) {
+            $pos = stripos($url, $m[1]);
+            if ($pos !== false) {
+                $candidates[] = substr($url, $pos);
+            }
+        }
+    }
+
+    $root = dirname(__DIR__, 2);
+    foreach ($candidates as $candidate) {
+        $candidate = trim(str_replace('\\', '/', (string) $candidate));
+        if ($candidate === '') {
+            continue;
+        }
+        if (preg_match('#^https?://#i', $candidate) || str_starts_with($candidate, 'data:')) {
+            continue;
+        }
+        $rel = ltrim($candidate, '/');
+        $disk = $root . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $rel);
+        if (is_file($disk)) {
+            $ext = strtolower((string) pathinfo($disk, PATHINFO_EXTENSION));
+            if (in_array($ext, ['png', 'jpg', 'jpeg', 'gif', 'webp'], true)) {
+                return $disk;
+            }
+        }
+    }
+
+    return '';
+}
+
+/**
+ * Absolute public URL for the company logo (QuickChart / remote fallback).
+ *
+ * @param array<string,mixed>|null $companySettings
+ */
+function sales_document_qr_logo_public_url(?array $companySettings = null): string
+{
+    if (is_array($companySettings)) {
+        $url = trim((string) ($companySettings['company_logo_url'] ?? ''));
+        if ($url !== '' && preg_match('#^https?://#i', $url)) {
+            return $url;
+        }
+        if ($url !== '' && function_exists('app_url')) {
+            return (string) app_url('/' . ltrim(str_replace('\\', '/', $url), '/'));
+        }
+    }
+    if (function_exists('getCompanyLogoUrl')) {
+        $url = trim((string) getCompanyLogoUrl());
+        if ($url !== '') {
+            if (preg_match('#^https?://#i', $url) || str_starts_with($url, 'data:')) {
+                return $url;
+            }
+            if (function_exists('app_url')) {
+                return (string) app_url('/' . ltrim(str_replace('\\', '/', $url), '/'));
+            }
+            return $url;
+        }
+    }
+
+    return '';
+}
+
+/**
+ * @return list<list<int>>|null
+ */
+function sales_document_qr_matrix(string $targetUrl): ?array
+{
+    $lib = dirname(__DIR__, 2) . '/deliveries/lib/phpqrcode/qrlib.php';
+    if (!is_file($lib)) {
+        return null;
+    }
+    $prev = error_reporting(E_ALL & ~E_DEPRECATED & ~E_USER_DEPRECATED);
+    require_once $lib;
+    error_reporting($prev);
+    if (!class_exists('QRcode', false) || !defined('QR_ECLEVEL_H')) {
+        return null;
+    }
+
+    try {
+        $prev = error_reporting(E_ALL & ~E_DEPRECATED & ~E_USER_DEPRECATED);
+        $tab = QRcode::text($targetUrl, false, QR_ECLEVEL_H);
+        error_reporting($prev);
+    } catch (Throwable $e) {
+        error_log('sales_document_qr_matrix: ' . $e->getMessage());
+        return null;
+    }
+
+    if (!is_array($tab) || $tab === []) {
+        return null;
+    }
+
+    $matrix = [];
+    foreach ($tab as $row) {
+        $row = (string) $row;
+        $line = [];
+        $len = strlen($row);
+        for ($i = 0; $i < $len; $i++) {
+            $line[] = ($row[$i] === '1') ? 1 : 0;
+        }
+        if ($line !== []) {
+            $matrix[] = $line;
+        }
+    }
+
+    return $matrix === [] ? null : $matrix;
+}
+
+/**
+ * Draw a filled rounded rectangle on a GD image.
+ *
+ * @param resource|\GdImage $img
+ */
+function sales_document_qr_fill_rounded_rect($img, int $x1, int $y1, int $x2, int $y2, int $radius, int $color): void
+{
+    if ($x2 < $x1) {
+        [$x1, $x2] = [$x2, $x1];
+    }
+    if ($y2 < $y1) {
+        [$y1, $y2] = [$y2, $y1];
+    }
+    $w = $x2 - $x1;
+    $h = $y2 - $y1;
+    if ($w < 1 || $h < 1) {
+        return;
+    }
+    $radius = max(0, min($radius, (int) floor(min($w, $h) / 2)));
+    if ($radius <= 0) {
+        imagefilledrectangle($img, $x1, $y1, $x2, $y2, $color);
+        return;
+    }
+    imagefilledrectangle($img, $x1 + $radius, $y1, $x2 - $radius, $y2, $color);
+    imagefilledrectangle($img, $x1, $y1 + $radius, $x2, $y2 - $radius, $color);
+    imagefilledellipse($img, $x1 + $radius, $y1 + $radius, $radius * 2, $radius * 2, $color);
+    imagefilledellipse($img, $x2 - $radius, $y1 + $radius, $radius * 2, $radius * 2, $color);
+    imagefilledellipse($img, $x1 + $radius, $y2 - $radius, $radius * 2, $radius * 2, $color);
+    imagefilledellipse($img, $x2 - $radius, $y2 - $radius, $radius * 2, $radius * 2, $color);
+}
+
+/**
+ * Rounded / liquid-style QR PNG data URI with optional centered company logo.
+ *
+ * @param array<string,mixed>|null $companySettings
+ */
+function sales_document_qr_styled_data_uri(string $targetUrl, int $size = 160, ?array $companySettings = null): string
+{
+    $targetUrl = trim($targetUrl);
+    if ($targetUrl === '' || !extension_loaded('gd') || !function_exists('imagepng')) {
+        return '';
+    }
+
+    $matrix = sales_document_qr_matrix($targetUrl);
+    if ($matrix === null) {
+        return '';
+    }
+
+    $n = count($matrix);
+    $cols = count($matrix[0]);
+    if ($n < 21 || $cols < 21) {
+        return '';
+    }
+
+    $size = max(120, min(320, $size));
+    $marginModules = 1;
+    $modules = $n + ($marginModules * 2);
+    $cell = max(3, (int) floor($size / $modules));
+    $canvas = $cell * $modules;
+    $img = imagecreatetruecolor($canvas, $canvas);
+    if ($img === false) {
+        return '';
+    }
+    imagealphablending($img, true);
+    imagesavealpha($img, true);
+    $white = imagecolorallocate($img, 255, 255, 255);
+    $black = imagecolorallocate($img, 15, 23, 42);
+    imagefilledrectangle($img, 0, 0, $canvas - 1, $canvas - 1, $white);
+
+    $isDark = static function (array $m, int $r, int $c) use ($n, $cols): bool {
+        return $r >= 0 && $c >= 0 && $r < $n && $c < $cols && !empty($m[$r][$c]);
+    };
+
+    $inFinder = static function (int $r, int $c) use ($n, $cols): bool {
+        if ($r < 7 && $c < 7) {
+            return true;
+        }
+        if ($r < 7 && $c >= $cols - 7) {
+            return true;
+        }
+        if ($r >= $n - 7 && $c < 7) {
+            return true;
+        }
+        return false;
+    };
+
+    $drawFinder = static function ($img, int $originR, int $originC) use ($cell, $marginModules, $black, $white): void {
+        $x0 = ($originC + $marginModules) * $cell;
+        $y0 = ($originR + $marginModules) * $cell;
+        $outer = $cell * 7;
+        $radius = max(2, (int) round($cell * 1.1));
+        sales_document_qr_fill_rounded_rect($img, $x0, $y0, $x0 + $outer - 1, $y0 + $outer - 1, $radius, $black);
+        $inset = $cell;
+        sales_document_qr_fill_rounded_rect(
+            $img,
+            $x0 + $inset,
+            $y0 + $inset,
+            $x0 + $outer - $inset - 1,
+            $y0 + $outer - $inset - 1,
+            max(2, (int) round($cell * 0.85)),
+            $white
+        );
+        $core = $cell * 3;
+        $ox = $x0 + $cell * 2;
+        $oy = $y0 + $cell * 2;
+        sales_document_qr_fill_rounded_rect($img, $ox, $oy, $ox + $core - 1, $oy + $core - 1, max(2, (int) round($cell * 0.7)), $black);
+    };
+
+    $drawFinder($img, 0, 0);
+    $drawFinder($img, 0, $cols - 7);
+    $drawFinder($img, $n - 7, 0);
+
+    $pad = max(1, (int) floor($cell * 0.12));
+    $radius = max(2, (int) floor(($cell - $pad * 2) / 2));
+
+    for ($r = 0; $r < $n; $r++) {
+        for ($c = 0; $c < $cols; $c++) {
+            if (!$isDark($matrix, $r, $c) || $inFinder($r, $c)) {
+                continue;
+            }
+            $x = ($c + $marginModules) * $cell;
+            $y = ($r + $marginModules) * $cell;
+            $right = $isDark($matrix, $r, $c + 1) && !$inFinder($r, $c + 1);
+            $down = $isDark($matrix, $r + 1, $c) && !$inFinder($r + 1, $c);
+
+            // Soft rounded module.
+            sales_document_qr_fill_rounded_rect(
+                $img,
+                $x + $pad,
+                $y + $pad,
+                $x + $cell - $pad - 1,
+                $y + $cell - $pad - 1,
+                $radius,
+                $black
+            );
+
+            // Connect neighbors for a liquid look.
+            if ($right) {
+                imagefilledrectangle(
+                    $img,
+                    $x + (int) floor($cell / 2),
+                    $y + $pad,
+                    $x + $cell + (int) floor($cell / 2),
+                    $y + $cell - $pad - 1,
+                    $black
+                );
+            }
+            if ($down) {
+                imagefilledrectangle(
+                    $img,
+                    $x + $pad,
+                    $y + (int) floor($cell / 2),
+                    $x + $cell - $pad - 1,
+                    $y + $cell + (int) floor($cell / 2),
+                    $black
+                );
+            }
+        }
+    }
+
+    // Center logo eye.
+    $logoPath = sales_document_qr_logo_disk_path($companySettings);
+    $logoBox = (int) round($canvas * 0.28);
+    $logoBox = max($cell * 5, min((int) floor($canvas * 0.34), $logoBox));
+    $lx = (int) floor(($canvas - $logoBox) / 2);
+    $ly = (int) floor(($canvas - $logoBox) / 2);
+    $eyePad = max(2, (int) round($cell * 0.35));
+    sales_document_qr_fill_rounded_rect(
+        $img,
+        $lx - $eyePad,
+        $ly - $eyePad,
+        $lx + $logoBox + $eyePad - 1,
+        $ly + $logoBox + $eyePad - 1,
+        max(4, (int) round($cell * 0.9)),
+        $white
+    );
+
+    if ($logoPath !== '') {
+        $logo = null;
+        $ext = strtolower((string) pathinfo($logoPath, PATHINFO_EXTENSION));
+        if ($ext === 'png') {
+            $logo = @imagecreatefrompng($logoPath);
+        } elseif ($ext === 'jpg' || $ext === 'jpeg') {
+            $logo = @imagecreatefromjpeg($logoPath);
+        } elseif ($ext === 'gif') {
+            $logo = @imagecreatefromgif($logoPath);
+        } elseif ($ext === 'webp' && function_exists('imagecreatefromwebp')) {
+            $logo = @imagecreatefromwebp($logoPath);
+        }
+        if ($logo !== false && $logo !== null) {
+            $lw = imagesx($logo);
+            $lh = imagesy($logo);
+            if ($lw > 0 && $lh > 0) {
+                $inner = (int) floor($logoBox * 0.78);
+                $scale = min($inner / $lw, $inner / $lh);
+                $dw = max(1, (int) floor($lw * $scale));
+                $dh = max(1, (int) floor($lh * $scale));
+                $dx = $lx + (int) floor(($logoBox - $dw) / 2);
+                $dy = $ly + (int) floor(($logoBox - $dh) / 2);
+                imagecopyresampled($img, $logo, $dx, $dy, 0, 0, $dw, $dh, $lw, $lh);
+            }
+            imagedestroy($logo);
+        }
+    }
+
+    ob_start();
+    imagepng($img, null, 6);
+    $bytes = (string) ob_get_clean();
+    imagedestroy($img);
+    if ($bytes === '' || strncmp($bytes, "\x89PNG", 4) !== 0) {
+        return '';
+    }
+
+    return 'data:image/png;base64,' . base64_encode($bytes);
+}
+
+/**
+ * PNG/data-URI/src for the document QR image (rounded style + company logo).
+ *
+ * @param array<string,mixed>|null $companySettings
+ */
+function sales_document_qr_image_src(string $targetUrl, int $size = 112, ?array $companySettings = null): string
 {
     $targetUrl = trim($targetUrl);
     if ($targetUrl === '') {
         return '';
     }
-    $size = max(80, min(240, $size));
+    $size = max(96, min(280, $size));
+
+    // Prefer a short same-origin URL over a huge data-URI so React/PDF/img
+    // pipelines never drop or clip the QR source.
+    $query = http_build_query([
+        'text' => $targetUrl,
+        'size' => $size,
+    ]);
+    if (function_exists('app_url')) {
+        $local = trim((string) app_url('/modules/sales/document-qr-image.php?' . $query));
+        if ($local !== '') {
+            return $local;
+        }
+    }
+    $localRel = '/modules/sales/document-qr-image.php?' . $query;
+
+    $styled = sales_document_qr_styled_data_uri($targetUrl, $size, $companySettings);
+    if ($styled !== '') {
+        return $styled;
+    }
+
+    $logoUrl = sales_document_qr_logo_public_url($companySettings);
+    $qc = [
+        'text' => $targetUrl,
+        'size' => $size,
+        'margin' => 1,
+        'ecLevel' => 'H',
+        'dark' => '0f172a',
+        'light' => 'ffffff',
+        'format' => 'png',
+        'dotStyle' => 'rounded',
+        'finderStyle' => 'rounded',
+        'finderDotStyle' => 'rounded',
+    ];
+    if ($logoUrl !== '' && preg_match('#^https?://#i', $logoUrl)) {
+        $qc['centerImageUrl'] = $logoUrl;
+        $qc['centerImageSizeRatio'] = '0.28';
+    }
 
     if (!function_exists('deliveries_feedback_qr_image_url')) {
         $feedbackLib = dirname(__DIR__, 2) . '/deliveries/deliveries-ui/includes/delivery-feedback-lib.php';
@@ -2297,30 +2685,14 @@ function sales_document_qr_image_src(string $targetUrl, int $size = 112): string
             require_once $feedbackLib;
         }
     }
-
-    if (function_exists('deliveries_feedback_qr_image_url')) {
+    if ($logoUrl === '' && function_exists('deliveries_feedback_qr_image_url')) {
         $src = trim((string) deliveries_feedback_qr_image_url($targetUrl, $size));
         if ($src !== '') {
             return $src;
         }
     }
 
-    if (function_exists('app_url')) {
-        return (string) app_url('/deliveries/qr.php?' . http_build_query([
-            'text' => $targetUrl,
-            'size' => $size,
-        ]));
-    }
-
-    return 'https://quickchart.io/qr?' . http_build_query([
-        'text' => $targetUrl,
-        'size' => $size,
-        'margin' => 1,
-        'ecLevel' => 'M',
-        'dark' => '000000',
-        'light' => 'ffffff',
-        'format' => 'png',
-    ]);
+    return $localRel !== '' ? $localRel : ('https://quickchart.io/qr?' . http_build_query($qc));
 }
 
 /**
@@ -2718,6 +3090,13 @@ function ensureSalesOrderMultiCurrencyColumns(): void
         if (!in_array('currency_rates', $soCols, true)) {
             $after = in_array('display_currencies', $soCols, true) ? ' AFTER display_currencies' : '';
             $pdo->exec("ALTER TABLE sales_orders ADD COLUMN currency_rates TEXT NULL{$after}");
+            $soCols[] = 'currency_rates';
+        }
+        if (!in_array('terms_conditions', $soCols, true)) {
+            $after = in_array('payment_terms', $soCols, true)
+                ? ' AFTER payment_terms'
+                : (in_array('lead_time', $soCols, true) ? ' AFTER lead_time' : '');
+            $pdo->exec("ALTER TABLE sales_orders ADD COLUMN terms_conditions TEXT NULL{$after}");
         }
     } catch (Throwable $e) {
         error_log('ensureSalesOrderMultiCurrencyColumns: ' . $e->getMessage());

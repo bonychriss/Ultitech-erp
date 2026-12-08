@@ -1,0 +1,176 @@
+/* Sales module — light sidebar nav (same treatment as attendance / company-settings) */
+body.page-sales-module #native-sidebar,
+body.page-sales-module .sidebar-container {
+  background: #ffffff !important;
+  border-right: 1px solid #e5e7eb !important;
+  --sidebar-bg: #ffffff;
+  --sidebar-text: #475569;
+  --sidebar-icon-color: #64748b;
+  --sidebar-hover-bg: transparent;
+  --sidebar-hover-text: #0f172a;
+  --sidebar-hover-icon: #0f172a;
+  --sidebar-active-bg: transparent;
+  --sidebar-active-text: #0f172a;
+  --sidebar-border: #e5e7eb;
+}
+
+body.page-sales-module #native-sidebar .nav-pills {
+  position: relative;
+  margin-left: 0;
+  padding-left: 0;
+  border-left: 0 !important;
+}
+
+body.page-sales-module #native-sidebar .nav-pills .nav-link {
+  position: relative;
+  color: #475569 !important;
+  font-weight: 400 !important;
+  font-size: 0.875rem !important;
+  line-height: 1.35 !important;
+  background: transparent !important;
+  border: 0 !important;
+  border-radius: 0.55rem !important;
+  box-shadow: none !important;
+  transform: none !important;
+  padding: 0.52rem 0.7rem !important;
+  margin: 0.12rem 0 !important;
+  gap: 0.55rem !important;
+  overflow: visible !important;
+}
+
+body.page-sales-module #native-sidebar .nav-pills .nav-link::before {
+  content: '' !important;
+  display: block !important;
+  position: absolute;
+  left: 0.2rem;
+  top: 50%;
+  width: 2.5px;
+  height: 0;
+  border-radius: 999px;
+  background: #94a3b8;
+  transform: translateY(-50%);
+  opacity: 0;
+  transition: height 0.18s ease, opacity 0.18s ease, background 0.18s ease;
+}
+
+body.page-sales-module #native-sidebar .nav-pills .nav-link i {
+  color: #64748b !important;
+  font-size: 0.9rem !important;
+  width: 1.05rem !important;
+  transform: none !important;
+  filter: none !important;
+}
+
+body.page-sales-module #native-sidebar .nav-pills .nav-link:hover {
+  color: #0f172a !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  padding-left: 0.7rem !important;
+}
+
+body.page-sales-module #native-sidebar .nav-pills .nav-link:hover::before {
+  height: 1.05rem;
+  opacity: 1;
+  background: #64748b;
+}
+
+body.page-sales-module #native-sidebar .nav-pills .nav-link:hover i {
+  color: #0f172a !important;
+  transform: none !important;
+  filter: none !important;
+}
+
+body.page-sales-module #native-sidebar .nav-pills .nav-link.active {
+  color: #0f172a !important;
+  font-weight: 600 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  transform: none !important;
+}
+
+body.page-sales-module #native-sidebar .nav-pills .nav-link.active::before {
+  content: '' !important;
+  display: block !important;
+  height: 1.15rem;
+  opacity: 1;
+  background: #0f172a;
+}
+
+body.page-sales-module #native-sidebar .nav-pills .nav-link.active i {
+  color: #0f172a !important;
+}
+
+body.page-sales-module #native-sidebar .sidebar-text,
+body.page-sales-module #native-sidebar .nav-link span {
+  font-weight: inherit !important;
+}
+
+body.page-sales-module #native-sidebar .nav-section-label,
+body.page-sales-module #native-sidebar .sidebar-section-title,
+body.page-sales-module #native-sidebar .text-uppercase {
+  color: #94a3b8 !important;
+  font-size: 0.68rem !important;
+  letter-spacing: 0.05em !important;
+  margin: 0.85rem 0 0.35rem !important;
+  padding-top: 0.15rem !important;
+}
+
+body.page-sales-module #native-sidebar .user-profile-link,
+body.page-sales-module #native-sidebar .sidebar-user-name {
+  font-size: 0.875rem !important;
+}
+
+body.page-sales-module #native-sidebar .user-profile-link {
+  margin-bottom: 0.35rem !important;
+  padding-top: 0.35rem !important;
+  padding-bottom: 0.35rem !important;
+}
+
+body.page-sales-module #native-sidebar .nav-pills .nav-item {
+  margin: 0 !important;
+}
+
+html[data-theme="dark"] body.page-sales-module #native-sidebar,
+html[data-theme="dark"] body.page-sales-module .sidebar-container {
+  background: #0b141a !important;
+  border-right-color: #1e293b !important;
+  --sidebar-bg: #0b141a;
+  --sidebar-text: #cbd5e1;
+  --sidebar-icon-color: #94a3b8;
+  --sidebar-hover-text: #f8fafc;
+  --sidebar-hover-icon: #f8fafc;
+  --sidebar-active-text: #f8fafc;
+  --sidebar-border: #1e293b;
+}
+
+html[data-theme="dark"] body.page-sales-module #native-sidebar .nav-pills .nav-link {
+  color: #cbd5e1 !important;
+}
+
+html[data-theme="dark"] body.page-sales-module #native-sidebar .nav-pills .nav-link i {
+  color: #94a3b8 !important;
+}
+
+html[data-theme="dark"] body.page-sales-module #native-sidebar .nav-pills .nav-link:hover,
+html[data-theme="dark"] body.page-sales-module #native-sidebar .nav-pills .nav-link.active {
+  color: #f8fafc !important;
+}
+
+html[data-theme="dark"] body.page-sales-module #native-sidebar .nav-pills .nav-link:hover i,
+html[data-theme="dark"] body.page-sales-module #native-sidebar .nav-pills .nav-link.active i {
+  color: #f8fafc !important;
+}
+
+html[data-theme="dark"] body.page-sales-module #native-sidebar .nav-pills .nav-link:hover::before {
+  background: #94a3b8;
+}
+
+html[data-theme="dark"] body.page-sales-module #native-sidebar .nav-pills .nav-link.active::before {
+  background: #f8fafc;
+}
+
+html[data-theme="dark"] body.page-sales-module #native-sidebar .nav-section-label,
+html[data-theme="dark"] body.page-sales-module #native-sidebar .sidebar-section-title,
+html[data-theme="dark"] body.page-sales-module #native-sidebar .text-uppercase {
+  color: #64748b !important;
+}

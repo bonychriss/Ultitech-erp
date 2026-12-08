@@ -34,6 +34,7 @@ import {
   applyInvoicedStatusToRows,
 } from '../utils/invoiceTransform';
 import { downloadSalesDocPdfViaPrintUrl } from '../utils/listPdfDownload';
+import { pickQuotationType } from '../utils/quotationTypePicker';
 
 const AVATAR_STYLES = [
   { background: '#e0f2fe', color: '#0369a1' },
@@ -172,15 +173,21 @@ function buildDownloadUrl(urls, id) {
 
 const LIST_STATE_KEY = 'qt-list-state';
 
+function normalizeTypeFilter(value) {
+  const t = String(value || '').toLowerCase().trim();
+  return t === 'truck' || t === 'spare' ? t : 'all';
+}
+
 function readListState() {
   const params = new URLSearchParams(window.location.search);
   const fromUrl = {
     search: params.get('q') || '',
     status: params.get('status') || '',
     mine: params.get('mine') === '1',
+    type: normalizeTypeFilter(params.get('type')),
     opened: Number(params.get('sel') || 0) || 0,
   };
-  if (fromUrl.search || fromUrl.status || fromUrl.mine || fromUrl.opened) return fromUrl;
+  if (fromUrl.search || fromUrl.status || fromUrl.mine || fromUrl.type !== 'all' || fromUrl.opened) return fromUrl;
   try {
     const saved = JSON.parse(window.sessionStorage.getItem(LIST_STATE_KEY) || 'null');
     window.sessionStorage.removeItem(LIST_STATE_KEY);
@@ -189,6 +196,7 @@ function readListState() {
         search: String(saved.search || ''),
         status: String(saved.status || ''),
         mine: Boolean(saved.mine),
+        type: normalizeTypeFilter(saved.type),
         opened: Number(saved.opened || 0) || 0,
       };
     }
@@ -208,6 +216,7 @@ function writeListStateToUrl(state) {
   setOrDel('q', state.search);
   setOrDel('status', state.status);
   setOrDel('mine', state.mine ? '1' : '');
+  setOrDel('type', state.type && state.type !== 'all' ? state.type : '');
   setOrDel('sel', state.opened ? String(state.opened) : '');
   const next = url.pathname + url.search + url.hash;
   const cur = window.location.pathname + window.location.search + window.location.hash;
@@ -250,6 +259,7 @@ export default function QuotationsListPage() {
   const [search, setSearch] = useState(restored.search);
   const [statusFilter, setStatusFilter] = useState(restored.status);
   const [myQuotationsOnly, setMyQuotationsOnly] = useState(restored.mine);
+  const [typeFilter, setTypeFilter] = useState(restored.type || 'all');
   const [openedId, setOpenedId] = useState(restored.opened);
   const [draftStatusFilter, setDraftStatusFilter] = useState('');
   const [draftMyQuotationsOnly, setDraftMyQuotationsOnly] = useState(false);
@@ -293,9 +303,32 @@ export default function QuotationsListPage() {
       search,
       status: statusFilter,
       mine: myQuotationsOnly,
+      type: typeFilter,
       opened: openedId,
     });
-  }, [search, statusFilter, myQuotationsOnly, openedId]);
+  }, [search, statusFilter, myQuotationsOnly, typeFilter, openedId]);
+
+  useEffect(() => {
+    if (!init?.supports_order_type_split) return undefined;
+
+    const label = typeFilter === 'truck'
+      ? 'Truck quotes'
+      : typeFilter === 'spare'
+        ? 'Spare quotes'
+        : 'Quotations';
+
+    document.title = `${label} - ERP`;
+
+    const titleEl = document.querySelector('.employee-header-page-title');
+    if (titleEl) titleEl.textContent = label;
+
+    const crumbEl = document.querySelector(
+      '.employee-header-page-subtitle .vv-breadcrumb-current',
+    );
+    if (crumbEl) crumbEl.textContent = 'Quotations';
+
+    return undefined;
+  }, [init?.supports_order_type_split, typeFilter]);
 
   useEffect(() => {
     if (!init || !openedId) return undefined;
@@ -398,7 +431,6 @@ export default function QuotationsListPage() {
   const currentUserId = init?.current_user_id || 0;
   const isRoadmaster = !!init?.is_roadmaster;
   const supportsOrderTypeSplit = !!init?.supports_order_type_split;
-  const useRmShell = !!init?.use_rm_shell_layout;
   const defaultCurrency = init?.default_currency || 'TZS';
 
   const filteredQuotations = useMemo(() => quotations.filter((q) => {
@@ -409,8 +441,10 @@ export default function QuotationsListPage() {
       || (q.company_name || '').toLowerCase().includes(qSearch)
       || (q.salesperson || '').toLowerCase().includes(qSearch);
     const matchesStatus = !statusFilter || (q.status || '').toLowerCase() === statusFilter;
-    return mineOk && matchesSearch && matchesStatus;
-  }), [quotations, search, statusFilter, myQuotationsOnly, currentUserId]);
+    const rowType = String(q.order_type || 'spare').toLowerCase() === 'truck' ? 'truck' : 'spare';
+    const matchesType = typeFilter === 'all' || rowType === typeFilter;
+    return mineOk && matchesSearch && matchesStatus && matchesType;
+  }), [quotations, search, statusFilter, myQuotationsOnly, typeFilter, currentUserId]);
 
   useEffect(() => {
     const visible = new Set(filteredQuotations.map((q) => q.id));
@@ -452,10 +486,11 @@ export default function QuotationsListPage() {
       search,
       statusFilter,
       myQuotationsOnly,
+      typeFilter,
     },
     statusOptions: STATUS_OPTIONS,
     defaultCurrency,
-  }), [filteredQuotations, search, statusFilter, myQuotationsOnly, defaultCurrency]);
+  }), [filteredQuotations, search, statusFilter, myQuotationsOnly, typeFilter, defaultCurrency]);
 
   const selectedList = useMemo(
     () => filteredQuotations.filter((q) => selectedIds.has(q.id)),
@@ -546,24 +581,9 @@ export default function QuotationsListPage() {
       window.location.href = urls.create_new || 'create.php?mode=new';
       return;
     }
-    if (typeof window.Swal === 'undefined') {
-      window.location.href = urls.create_spare || 'create.php?mode=new&type=spare';
-      return;
-    }
-    window.Swal.fire({
-      title: 'Select Quotation Type',
-      text: 'What kind of quotation would you like to create?',
-      icon: 'question',
-      showDenyButton: true,
-      showCancelButton: true,
-      confirmButtonText: '<i class="fas fa-truck me-2"></i> Truck Quote',
-      denyButtonText: '<i class="fas fa-cogs me-2"></i> Spare Part Quote',
-      confirmButtonColor: '#714b67',
-      denyButtonColor: '#008784',
-      cancelButtonColor: '#94a3b8',
-    }).then((result) => {
-      if (result.isConfirmed) window.location.href = urls.create_truck || 'create.php?mode=new&type=truck';
-      else if (result.isDenied) window.location.href = urls.create_spare || 'create.php?mode=new&type=spare';
+    pickQuotationType({
+      truckUrl: urls.create_truck || 'create.php?mode=new&type=truck',
+      spareUrl: urls.create_spare || 'create.php?mode=new&type=spare',
     });
   }
 
@@ -574,6 +594,7 @@ export default function QuotationsListPage() {
       search,
       status: statusFilter,
       mine: myQuotationsOnly,
+      type: typeFilter,
       opened: nextId,
     };
     setOpenedId(nextId);
@@ -673,6 +694,7 @@ export default function QuotationsListPage() {
   function resetFilters() {
     setStatusFilter('');
     setMyQuotationsOnly(false);
+    setTypeFilter('all');
     setDraftStatusFilter('');
     setDraftMyQuotationsOnly(false);
     setFiltersOpen(false);
@@ -937,12 +959,6 @@ export default function QuotationsListPage() {
               </button>
             </div>
 
-            {useRmShell && (
-              <a href={urls.settings} className="qt-settings-btn" title="Sales settings">
-                <i className="fas fa-cog" />
-              </a>
-            )}
-
             {createQuotationBtn}
           </div>
         </div>
@@ -1007,6 +1023,39 @@ export default function QuotationsListPage() {
           <strong className="so-kpi-value">{fmtBig(quotationStats.converted)}</strong>
         </button>
       </section>
+
+      {supportsOrderTypeSplit ? (
+        <div className="qt-type-toggle-row">
+          <div className="qt-type-toggle" role="group" aria-label="Quotation type">
+            <button
+              type="button"
+              className={`qt-type-toggle__btn${typeFilter === 'all' ? ' is-active' : ''}`}
+              onClick={() => setTypeFilter('all')}
+              aria-pressed={typeFilter === 'all'}
+            >
+              All
+            </button>
+            <button
+              type="button"
+              className={`qt-type-toggle__btn qt-type-toggle__btn--truck${typeFilter === 'truck' ? ' is-active' : ''}`}
+              onClick={() => setTypeFilter('truck')}
+              aria-pressed={typeFilter === 'truck'}
+            >
+              <Truck size={14} strokeWidth={2.25} aria-hidden="true" />
+              Trucks
+            </button>
+            <button
+              type="button"
+              className={`qt-type-toggle__btn qt-type-toggle__btn--spare${typeFilter === 'spare' ? ' is-active' : ''}`}
+              onClick={() => setTypeFilter('spare')}
+              aria-pressed={typeFilter === 'spare'}
+            >
+              <Wrench size={14} strokeWidth={2.25} aria-hidden="true" />
+              Spares
+            </button>
+          </div>
+        </div>
+      ) : null}
 
       <section className="exp-desk-results qt-quotations-table">
         <div className="prod-desk-results-head">

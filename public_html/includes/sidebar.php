@@ -583,24 +583,78 @@ switch ($active_module) {
         } else {
             addItem($menuItems, 'ai_assistant', 'AI Assistant', 'stars', $prefix . 'employee/ai_assistant.php?module=sales');
         }
-        addItem($menuItems, 'dashboard', 'Dashboard', 'layout-wtf', $prefix . 'modules/sales/dashboard/index.php?module=sales');
-        addItem($menuItems, 'statistics', 'Statistics', 'bar-chart-line', $prefix . 'sales/statistics?module=sales');
+        $salesDashboardHref = function_exists('company_url')
+            ? rtrim((string) company_url('sales', $currentSlug !== '' ? $currentSlug : null), '/') . '/?module=sales'
+            : ($prefix . 'sales/?module=sales');
+        $salesStatisticsHref = function_exists('company_url')
+            ? rtrim((string) company_url('sales/statistics', $currentSlug !== '' ? $currentSlug : null), '/') . '?module=sales'
+            : ($prefix . 'sales/statistics?module=sales');
+        addItem($menuItems, 'dashboard', 'Dashboard', 'layout-wtf', $salesDashboardHref);
+        addItem($menuItems, 'statistics', 'Statistics', 'bar-chart-line', $salesStatisticsHref);
         addItem($menuItems, 'my-sales', 'My Sales', 'person-lines-fill', $prefix . 'modules/sales/my-sales/index.php?module=sales');
         addItem($menuItems, 'pricelist', 'Pricelist', 'tags', $prefix . 'modules/sales/pricelist.php?module=sales');
-        addItem($menuItems, 'customers', 'Customers', 'people', $prefix . 'modules/sales/customers/index.php?module=sales');
-        addItem($menuItems, 'customer-statement', 'Customer Statement', 'file-text', $prefix . 'customer_statement/index.php?module=sales');
-        // Add Customer hidden
         addItem($menuItems, 'create', 'Quotation', 'file-earmark-plus', $prefix . 'modules/sales/orders/create.php?module=sales');
-        addItem($menuItems, 'quote-requests', 'Quote requests', 'inbox', $prefix . 'sales/quote-requests?module=sales');
-        addItem($menuItems, 'orders', 'Sales Orders', 'bag', $prefix . 'modules/sales/orders/index.php?module=sales');
         addItem($menuItems, 'invoices', 'Invoices', 'receipt', $prefix . 'modules/sales/invoices/index.php?module=sales');
-        addItem($menuItems, 'invoice-corrections', 'Wrong invoices', 'exclamation-circle', $prefix . 'sales/wrong-invoices?module=sales');
-        addItem($menuItems, 'customer-performance', 'Customer Performance', 'trophy', $prefix . 'modules/sales/customer-performance/index.php?module=sales');
-        addItem($menuItems, 'sales-settings', 'Sales Settings', 'gear', $prefix . 'sales/settings?module=sales');
-        // Record Payment hidden
+
+        addParentItem($menuItems, 'sales-customers', 'Customers', 'people', [
+            [
+                'id' => 'customers',
+                'label' => 'Customers',
+                'icon' => 'people',
+                'path' => $prefix . 'modules/sales/customers/index.php?module=sales',
+            ],
+            [
+                'id' => 'customer-statement',
+                'label' => 'Customer Statement',
+                'icon' => 'file-text',
+                'path' => $prefix . 'customer_statement/index.php?module=sales',
+            ],
+            [
+                'id' => 'customer-performance',
+                'label' => 'Customer Performance',
+                'icon' => 'trophy',
+                'path' => $prefix . 'modules/sales/customer-performance/index.php?module=sales',
+            ],
+        ], null, $prefix . 'modules/sales/customers/index.php?module=sales');
+
+        addParentItem($menuItems, 'sales-documents', 'Orders', 'bag', [
+            [
+                'id' => 'orders',
+                'label' => 'Sales Orders',
+                'icon' => 'bag',
+                'path' => $prefix . 'modules/sales/orders/index.php?module=sales',
+            ],
+            [
+                'id' => 'invoice-corrections',
+                'label' => 'Wrong invoices',
+                'icon' => 'exclamation-circle',
+                'path' => $prefix . 'sales/wrong-invoices?module=sales',
+            ],
+        ]);
+
         if ($is_admin) {
-             addItem($menuItems, 'targets', 'Set Targets', 'bullseye', $prefix . 'sales/settings?module=sales&tab=targets');
-             addItem($menuItems, 'reassign-sales', 'Reassign Sales', 'shuffle', $prefix . 'modules/sales/admin/reassign-sales.php?module=sales');
+            addParentItem($menuItems, 'sales-admin', 'Settings', 'gear', [
+                [
+                    'id' => 'sales-settings',
+                    'label' => 'Sales Settings',
+                    'icon' => 'gear',
+                    'path' => $prefix . 'sales/settings?module=sales',
+                ],
+                [
+                    'id' => 'targets',
+                    'label' => 'Set Targets',
+                    'icon' => 'bullseye',
+                    'path' => $prefix . 'sales/settings?module=sales&tab=targets',
+                ],
+                [
+                    'id' => 'reassign-sales',
+                    'label' => 'Reassign Sales',
+                    'icon' => 'shuffle',
+                    'path' => $prefix . 'modules/sales/admin/reassign-sales.php?module=sales',
+                ],
+            ], null, $prefix . 'sales/settings?module=sales');
+        } else {
+            addItem($menuItems, 'sales-settings', 'Sales Settings', 'gear', $prefix . 'sales/settings?module=sales');
         }
         break;
 
@@ -2008,12 +2062,50 @@ if (!isset($_GET['print'])) {
                     }
                 }
             }
-            if ($active_module === 'sales' && in_array($item['id'], ['dashboard', 'statistics'], true)) {
+            if ($active_module === 'sales' && in_array($item['id'], ['dashboard', 'statistics', 'create', 'invoices'], true)) {
                 $salesDesk = strtolower(trim((string) ($_GET['desk'] ?? '')));
+                $salesUriPath = strtolower(str_replace('\\', '/', (string) (parse_url((string) ($_SERVER['REQUEST_URI'] ?? ''), PHP_URL_PATH) ?: '')));
+                $salesUriPath = rtrim(preg_replace('#/(index\.php)$#', '', $salesUriPath) ?: $salesUriPath, '/');
+                $salesScript = strtolower(str_replace('\\', '/', (string) ($_SERVER['SCRIPT_NAME'] ?? '')));
+                $onSalesStatistics = ($salesDesk === 'statistics')
+                    || (bool) preg_match('#/sales/statistics$#', $salesUriPath);
+                // All pretty sales desks rewrite to sales.php — only treat bare /sales as Dashboard.
+                $onSalesDashboard = !$onSalesStatistics
+                    && ($salesDesk === '' || $salesDesk === 'dashboard')
+                    && (
+                        (bool) preg_match('#/(?:sales|modules/sales/dashboard)$#', $salesUriPath)
+                        || basename($salesScript) === 'sales.php'
+                    );
+                $onSalesQuotation = in_array($salesDesk, [
+                        'quotations',
+                        'quote-create',
+                        'quote-create-spare',
+                        'quote-create-truck',
+                        'quote-edit',
+                        'order-view',
+                        'quote-requests',
+                    ], true)
+                    || (bool) preg_match('#/sales/(?:quotations|quote-create|quote-edit|order-view|quote-requests)(?:/|$)#', $salesUriPath)
+                    || (bool) preg_match('#/modules/sales/orders/(?:create|view)(?:\.php)?$#', $salesUriPath)
+                    || (bool) preg_match('#/modules/sales/orders/(?:create|view)\.php$#', $salesScript);
+                $onSalesInvoices = in_array($salesDesk, [
+                        'invoices',
+                        'invoice-create',
+                        'invoice-view',
+                        'invoice-edit',
+                        'payment-create',
+                    ], true)
+                    || (bool) preg_match('#/sales/(?:invoices|invoice-create|invoice-view|invoice-edit|payment-create)(?:/|$)#', $salesUriPath)
+                    || (bool) preg_match('#/modules/sales/invoices/#', $salesUriPath)
+                    || (bool) preg_match('#/modules/sales/invoices/#', $salesScript);
                 if ($item['id'] === 'statistics') {
-                    $isActive = $salesDesk === 'statistics' ? 'active' : '';
-                } elseif ($salesDesk === 'statistics') {
-                    $isActive = '';
+                    $isActive = $onSalesStatistics ? 'active' : '';
+                } elseif ($item['id'] === 'dashboard') {
+                    $isActive = $onSalesDashboard ? 'active' : '';
+                } elseif ($item['id'] === 'create') {
+                    $isActive = $onSalesQuotation ? 'active' : '';
+                } elseif ($item['id'] === 'invoices') {
+                    $isActive = $onSalesInvoices ? 'active' : '';
                 }
             }
             if ($active_module === 'crm' && in_array($item['id'], ['dashboard', 'my-customers', 'new-leads', 'crm-market'], true)) {

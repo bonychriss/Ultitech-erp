@@ -42,7 +42,262 @@ function sales_document_advertise_ensure_schema(PDO $pdo): void
 }
 
 /**
- * Clean product labels for public display when imports replaced dashes/ù with '?'.
+ * True when a stored product image filename is a real photo (not a placeholder stub).
+ */
+function sales_document_advertise_image_file_usable(?string $file): bool
+{
+    $file = trim((string) $file);
+    if ($file === '') {
+        return false;
+    }
+    $base = strtolower(basename(str_replace('\\', '/', $file)));
+    if ($base === '' || $base === '.' || $base === '..') {
+        return false;
+    }
+    static $placeholders = [
+        'placeholder.jpg',
+        'placeholder.jpeg',
+        'placeholder.png',
+        'placeholder.webp',
+        'placeholder.gif',
+        'default.jpg',
+        'default.png',
+        'no-image.png',
+        'no_image.png',
+        'noimage.png',
+        'nophoto.jpg',
+        'none.jpg',
+    ];
+    return !in_array($base, $placeholders, true);
+}
+
+/**
+ * Prefer main_image, then image ? only if the file looks real.
+ */
+function sales_document_advertise_pick_image_file(?string $mainImage, ?string $image = null): string
+{
+    foreach ([$mainImage, $image] as $candidate) {
+        $file = trim((string) $candidate);
+        if (sales_document_advertise_image_file_usable($file)) {
+            return $file;
+        }
+    }
+    return '';
+}
+
+/**
+ * Build a public product image URL, or '' when no usable photo exists.
+ */
+function sales_document_advertise_product_image_url(int $productId, ?string $mainImage, ?string $image = null, string $size = 'large'): string
+{
+    $productId = max(0, $productId);
+    $file = sales_document_advertise_pick_image_file($mainImage, $image);
+    if ($productId <= 0 || $file === '') {
+        return '';
+    }
+    if (function_exists('sales_load_stock_image_helpers')) {
+        sales_load_stock_image_helpers();
+    }
+    if (function_exists('stock_product_list_image_url')) {
+        return (string) stock_product_list_image_url($productId, $file, $size);
+    }
+    if (function_exists('sales_product_image_url')) {
+        return (string) sales_product_image_url($productId, $file, $size);
+    }
+    if (function_exists('app_url')) {
+        return (string) app_url(
+            'stock/product_image.php?' . http_build_query([
+                'product_id' => $productId,
+                'size' => $size,
+                'file' => basename($file),
+            ])
+        );
+    }
+    return '';
+}
+
+/**
+ * Active catalogue products that have real photos (for advertise backfill).
+ *
+ * @param list<int> $excludeIds
+ * @return list<array<string,mixed>>
+ */
+function sales_document_advertise_catalog_with_images(PDO $pdo, array $excludeIds = [], int $limit = 8): array
+{
+    $limit = max(1, min(24, $limit));
+    $excludeIds = array_values(array_unique(array_filter(array_map('intval', $excludeIds), static fn($id) => $id > 0)));
+
+    if (function_exists('sales_load_stock_image_helpers')) {
+        sales_load_stock_image_helpers();
+    }
+
+    $cols = [];
+    try {
+        $cols = $pdo->query('SHOW COLUMNS FROM products')->fetchAll(PDO::FETCH_COLUMN) ?: [];
+    } catch (Throwable $e) {
+        $cols = [];
+    }
+    $has = static function (string $col) use ($cols): bool {
+        return in_array($col, $cols, true);
+    };
+
+    $placeholderList = "'placeholder.jpg','placeholder.jpeg','placeholder.png','placeholder.webp','default.jpg','no-image.png','no_image.png'";
+    $imageConds = [];
+    if ($has('main_image')) {
+        $imageConds[] = "(p.main_image IS NOT NULL AND TRIM(p.main_image) <> '' AND LOWER(TRIM(p.main_image)) NOT IN ({$placeholderList}))";
+    }
+    if ($has('image')) {
+        $imageConds[] = "(p.image IS NOT NULL AND TRIM(p.image) <> '' AND LOWER(TRIM(p.image)) NOT IN ({$placeholderList}))";
+    }
+    if ($imageConds === []) {
+        return [];
+    }
+
+    $where = ['(' . implode(' OR ', $imageConds) . ')'];
+    if ($has('status')) {
+        $where[] = "(p.status IS NULL OR p.status = '' OR LOWER(p.status) IN ('active','enabled','1'))";
+    }
+    if ($has('catalogue_visibility')) {
+        $where[] = "(p.catalogue_visibility IS NULL OR p.catalogue_visibility = '' OR p.catalogue_visibility = 'visible')";
+    }
+
+    $params = [];
+    if ($excludeIds !== []) {
+        $where[] = 'p.id NOT IN (' . implode(',', array_fill(0, count($excludeIds), '?')) . ')';
+        $params = $excludeIds;
+    }
+
+    $select = [
+        'p.id',
+        'p.name',
+        $has('product_code') ? 'p.product_code' : "'' AS product_code",
+        $has('description') ? 'p.description' : "'' AS description",
+        $has('main_image') ? 'p.main_image' : 'NULL AS main_image',
+        $has('image') ? 'p.image' : 'NULL AS image',
+        $has('brand') ? 'p.brand' : "'' AS brand",
+    ];
+    $orderBy = $has('is_featured') ? 'p.is_featured DESC, p.id DESC' : 'p.id DESC';
+    $fetchLimit = max($limit * 4, 24);
+    $joinCat = $has('category_id') ? 'LEFT JOIN categories c ON c.id = p.category_id' : '';
+    $select[] = $has('category_id') ? 'c.name AS category_name' : "'' AS category_name";
+
+    $sql = 'SELECT ' . implode(', ', $select) . '
+         FROM products p
+         ' . $joinCat . '
+         WHERE ' . implode(' AND ', $where) . '
+         ORDER BY ' . $orderBy . '
+         LIMIT ' . $fetchLimit;
+
+    $rows = [];
+    try {
+        $stmt = $pdo->prepare($sql);
+        $stmt->execute($params);
+        $rows = $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
+    } catch (Throwable $e) {
+        $rows = [];
+    }
+
+    $out = [];
+    foreach ($rows as $row) {
+        if (count($out) >= $limit) {
+            break;
+        }
+        $pid = (int) ($row['id'] ?? 0);
+        $name = trim((string) ($row['name'] ?? ''));
+        if ($pid <= 0 || $name === '') {
+            continue;
+        }
+        $imageUrl = sales_document_advertise_product_image_url(
+            $pid,
+            (string) ($row['main_image'] ?? ''),
+            (string) ($row['image'] ?? ''),
+            'large'
+        );
+        if ($imageUrl === '') {
+            continue;
+        }
+        if (function_exists('sales_document_advertise_clean_label')) {
+            $name = sales_document_advertise_clean_label($name);
+        }
+        $description = trim((string) ($row['description'] ?? ''));
+        if (mb_strlen($description) > 800) {
+            $description = rtrim(mb_substr($description, 0, 800)) . '?';
+        }
+        $out[] = [
+            'id' => $pid,
+            'name' => $name,
+            'product_code' => (string) ($row['product_code'] ?? ''),
+            'brand' => trim((string) ($row['brand'] ?? '')),
+            'description' => $description,
+            'category_name' => (string) ($row['category_name'] ?? ''),
+            'image_url' => $imageUrl,
+        ];
+    }
+
+    return $out;
+}
+
+/**
+ * Keep only slides with photos; top up from catalogue when the list is short.
+ *
+ * @param list<array<string,mixed>> $slides
+ * @param list<int> $excludeIds
+ * @return list<array<string,mixed>>
+ */
+function sales_document_advertise_ensure_imaged_products(PDO $pdo, array $slides, int $max = 8, array $excludeIds = []): array
+{
+    $max = max(1, min(24, $max));
+    $kept = [];
+    $seen = [];
+    foreach ($slides as $row) {
+        if (!is_array($row) || count($kept) >= $max) {
+            continue;
+        }
+        $imageUrl = trim((string) ($row['image_url'] ?? ''));
+        if ($imageUrl === '') {
+            continue;
+        }
+        $id = (int) ($row['id'] ?? 0);
+        $name = trim((string) ($row['name'] ?? ''));
+        if ($name === '') {
+            continue;
+        }
+        $key = $id > 0 ? 'id:' . $id : 'name:' . mb_strtolower($name);
+        if (isset($seen[$key])) {
+            continue;
+        }
+        $seen[$key] = true;
+        $kept[] = $row;
+        if ($id > 0) {
+            $excludeIds[] = $id;
+        }
+    }
+
+    if (count($kept) >= $max) {
+        return array_slice($kept, 0, $max);
+    }
+
+    $need = $max - count($kept);
+    $fill = sales_document_advertise_catalog_with_images($pdo, $excludeIds, $need);
+    foreach ($fill as $row) {
+        if (count($kept) >= $max) {
+            break;
+        }
+        $id = (int) ($row['id'] ?? 0);
+        $name = trim((string) ($row['name'] ?? ''));
+        $key = $id > 0 ? 'id:' . $id : 'name:' . mb_strtolower($name);
+        if (isset($seen[$key])) {
+            continue;
+        }
+        $seen[$key] = true;
+        $kept[] = $row;
+    }
+
+    return $kept;
+}
+
+/**
+ * Clean product labels for public display when imports replaced dashes/? with '?'.
  */
 function sales_document_advertise_clean_label(string $label): string
 {
@@ -298,7 +553,7 @@ function sales_document_advertise_load_items(PDO $pdo, string $docType, int $doc
                 if ($chk && $chk->fetchColumn()) {
                     $itemStmt = $pdo->prepare(
                         'SELECT ii.*, p.name AS product_name, p.product_code, p.description AS product_description,
-                                p.main_image, p.brand, p.category_id
+                                p.main_image, p.image, p.brand, p.category_id
                          FROM invoice_items ii
                          LEFT JOIN products p ON p.id = ii.product_id
                          WHERE ii.invoice_id = ?'
@@ -342,19 +597,25 @@ function sales_document_advertise_load_items(PDO $pdo, string $docType, int $doc
             ];
         }
 
-        $productImageCol = 'main_image';
+        $hasMainImage = true;
+        $hasImageCol = true;
         try {
             $pCols = $pdo->query('SHOW COLUMNS FROM products')->fetchAll(PDO::FETCH_COLUMN) ?: [];
-            if (!in_array('main_image', $pCols, true)) {
-                $productImageCol = in_array('image', $pCols, true) ? 'image' : null;
-            }
+            $hasMainImage = in_array('main_image', $pCols, true);
+            $hasImageCol = in_array('image', $pCols, true);
         } catch (Throwable $e) {
-            $productImageCol = 'main_image';
+            $hasMainImage = true;
+            $hasImageCol = true;
         }
 
-        $imageSelect = $productImageCol
-            ? "p.`{$productImageCol}` AS main_image"
-            : 'NULL AS main_image';
+        $imageSelectParts = [];
+        $imageSelectParts[] = $hasMainImage ? 'p.main_image' : 'NULL AS main_image';
+        if ($hasImageCol) {
+            $imageSelectParts[] = 'p.image';
+        } elseif ($hasMainImage) {
+            $imageSelectParts[] = 'NULL AS image';
+        }
+        $imageSelect = implode(', ', $imageSelectParts);
 
         $itemStmt = $pdo->prepare(
             "SELECT soi.*, p.name AS product_name, p.product_code, p.description AS product_description,
@@ -953,7 +1214,7 @@ function sales_document_advertise_public_url(string $docType, int $docId, ?PDO $
             }
         }
     }
-    // Always stamp tenant slug when known ù public page needs it to switch DB.
+    // Always stamp tenant slug when known ? public page needs it to switch DB.
     if ($slug !== '') {
         $query['company_slug'] = $slug;
     }

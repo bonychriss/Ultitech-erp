@@ -1,7 +1,7 @@
 <?php
 /**
  * Physical alias so /ultimate/sales works (on-disk ultimate/ folder).
- * Bridges into sales.php (Laravel + React sales desk).
+ * Prefer entries/sales.php; fall back to legacy root sales.php when entries/ is absent.
  */
 if (empty($_GET['company_slug'])) {
     $_GET['company_slug'] = 'ultimate';
@@ -9,4 +9,18 @@ if (empty($_GET['company_slug'])) {
 if (!isset($_GET['module']) || (string) $_GET['module'] === '') {
     $_GET['module'] = 'sales';
 }
-require dirname(__DIR__) . DIRECTORY_SEPARATOR . 'entries' . DIRECTORY_SEPARATOR . 'sales.php';
+
+$root = dirname(__DIR__);
+$entry = $root . DIRECTORY_SEPARATOR . 'entries' . DIRECTORY_SEPARATOR . 'sales.php';
+$legacy = $root . DIRECTORY_SEPARATOR . 'sales.php';
+
+if (is_file($entry)) {
+    require $entry;
+} elseif (is_file($legacy)) {
+    require $legacy;
+} else {
+    http_response_code(500);
+    header('Content-Type: text/plain; charset=utf-8');
+    echo 'Sales entry not found (entries/sales.php or sales.php).';
+    exit;
+}

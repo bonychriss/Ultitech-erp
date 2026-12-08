@@ -77,17 +77,17 @@ function dashboardDeskHeaderChrome(bool $isStatistics): array
     $salesUrl = dashboardDeskSalesHomeUrl();
     $nav = '<nav class="vv-breadcrumb sales-desk-breadcrumb sales-stat-breadcrumb" aria-label="Breadcrumb">'
         . '<a class="vv-breadcrumb-link erp-nav-back-ignore" href="' . htmlspecialchars($homeUrl, ENT_QUOTES, 'UTF-8') . '">Home</a>'
+        . '<span class="vv-breadcrumb-sep">/</span>'
+        . '<a class="vv-breadcrumb-link erp-nav-back-ignore" href="' . htmlspecialchars($salesUrl, ENT_QUOTES, 'UTF-8') . '">Sales</a>'
         . '<span class="vv-breadcrumb-sep">/</span>';
 
     if ($isStatistics) {
-        $nav .= '<a class="vv-breadcrumb-link erp-nav-back-ignore" href="' . htmlspecialchars($salesUrl, ENT_QUOTES, 'UTF-8') . '">Sales</a>'
-            . '<span class="vv-breadcrumb-sep">/</span>'
-            . '<span class="vv-breadcrumb-current">Statistics</span>';
-        $title = 'Sales Statistics';
+        $nav .= '<span class="vv-breadcrumb-current">Statistics</span>';
+        $title = 'Statistics';
         $pageTitle = 'Sales Statistics';
     } else {
-        $nav .= '<span class="vv-breadcrumb-current">Sales</span>';
-        $title = 'Sales';
+        $nav .= '<span class="vv-breadcrumb-current">Dashboard</span>';
+        $title = 'Dashboard';
         $pageTitle = 'Sales Dashboard';
     }
 
@@ -212,6 +212,17 @@ function dashboardDeskLoadReactAssets(): ?array
     ];
 }
 
+function dashboardDeskLightSidebarCssUrl(): string
+{
+    $path = dirname(__DIR__) . '/includes/sales-light-sidebar.css';
+    $ver = is_file($path) ? (int) filemtime($path) : time();
+    if (function_exists('app_url')) {
+        return app_url('/modules/sales/includes/sales-light-sidebar.css') . '?v=' . $ver;
+    }
+
+    return '/public_html/modules/sales/includes/sales-light-sidebar.css?v=' . $ver;
+}
+
 function dashboardDeskShellHeadExtras(): string
 {
     $parts = [
@@ -231,6 +242,7 @@ function dashboardDeskShellHeadExtras(): string
     $dashCssVer = is_file($dashCssPath) ? (int) filemtime($dashCssPath) : time();
     $dashCssUrl = dashboardDeskWebBase() . '/dashboard.css?v=' . $dashCssVer;
     $parts[] = '<link rel="stylesheet" href="' . htmlspecialchars($dashCssUrl, ENT_QUOTES, 'UTF-8') . '">';
+    $parts[] = '<link rel="stylesheet" href="' . htmlspecialchars(dashboardDeskLightSidebarCssUrl(), ENT_QUOTES, 'UTF-8') . '">';
 
     return implode("\n    ", $parts);
 }

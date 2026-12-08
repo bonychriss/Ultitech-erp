@@ -1,0 +1,280 @@
+RewriteEngine On
+
+# Physical /roadmaster/ directory: pretty-URL aliases for company "roadmaster" only.
+# Parent .htaccess tenant rules do not apply once Apache is inside this real folder.
+
+# Shared lock-screen wallpapers live in parent folders (not duplicated per company).
+RewriteRule ^wallpapers/(.+)$ ../wallpapers/$1 [L,QSA]
+RewriteRule ^assets/att-lock/(.+)$ ../assets/att-lock/$1 [L,QSA]
+
+# Root API scripts (coach, notifications, etc.) — no physical roadmaster/api/
+RewriteRule ^api/([^/]+\.php)$ ../api/$1?company_slug=roadmaster [L,QSA,NC]
+# Shared root scripts used by chatbot / call (must not 404 under /roadmaster/)
+RewriteRule ^webrtc_call\.php$ ../webrtc_call.php [L,QSA]
+RewriteRule ^chatbot_call_users\.php$ ../chatbot_call_users.php [L,QSA]
+RewriteRule ^chatbot_api\.php$ ../chatbot_api.php [L,QSA]
+
+# Sales Statistics → the sales dashboard React statistics view
+RewriteRule ^sales/statistics/?$ sales.php?company_slug=roadmaster&desk=statistics&module=sales [L,QSA,NC]
+
+RewriteRule ^login/?$ login.php [L,QSA,NC]
+RewriteRule ^register/?$ register.php [L,QSA,NC]
+RewriteRule ^select-module/?$ select-module.php [L,QSA,NC]
+RewriteRule ^suggest/?$ suggest.php [L,QSA,NC]
+RewriteRule ^payroll/?$ payroll.php [L,QSA,NC]
+RewriteRule ^payroll/(run-payroll|edit-payslip|payslip|settings|my-payslips)/?$ payroll.php?desk=$1 [L,QSA,NC]
+# Attendance → Laravel + React clock desk
+RewriteRule ^attendance/?$ attendance/index.php?module=attendance [L,QSA,NC]
+RewriteRule ^attendance/index(\.php)?/?$ attendance/index.php?module=attendance [L,QSA,NC]
+# Clock-in and other attendance APIs live in parent attendance/, not under this folder.
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteRule ^attendance/(.+)$ ../attendance/$1?company_slug=roadmaster&module=attendance [L,QSA]
+
+# Notifications centre → Laravel + React (physical notifications.php stub)
+RewriteRule ^notifications/?$ notifications.php [L,QSA,NC]
+
+# To Do List → physical stubs under ultimate/todo/ (extensionless index)
+RewriteRule ^todo/?$ todo/index.php?module=todo&company_slug=roadmaster [L,QSA,NC]
+RewriteRule ^todo/index(\.php)?/?$ todo/index.php?module=todo&company_slug=roadmaster [L,QSA,NC]
+RewriteRule ^todo/weekly_mission(\.php)?/?$ todo/weekly_mission.php?module=todo&company_slug=roadmaster [L,QSA,NC]
+# Missing todo/* under ultimate/todo/ → parent todo/ (APIs, assets)
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteRule ^todo/(.+)$ ../todo/$1?company_slug=roadmaster&module=todo [L,QSA]
+
+# Deliveries → hub (module launcher) + React logistics desk
+RewriteRule ^deliveries/?$ deliveries/hub.php?module=deliveries [L,QSA,NC]
+RewriteRule ^deliveries/hub(\.php)?/?$ deliveries/hub.php?module=deliveries [L,QSA,NC]
+RewriteRule ^deliveries/index(\.php)?/?$ deliveries/index.php?module=deliveries [L,QSA,NC]
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule ^deliveries/([^./]+)/?$ deliveries/$1.php [L,QSA,NC]
+# Missing deliveries/* under ultimate/deliveries/ → parent deliveries/ (stops Oops 404s)
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteRule ^deliveries/(.+)$ ../deliveries/$1?company_slug=roadmaster&module=deliveries [L,QSA]
+# Legacy select-module / payroll paths → Laravel payroll bridge
+RewriteRule ^modules/payroll/?$ payroll.php [L,QSA,NC]
+RewriteRule ^modules/payroll/index(\.php)?/?$ payroll.php [L,QSA,NC]
+RewriteRule ^modules/payroll/run_payroll\.php$ payroll.php?desk=run-payroll [L,QSA,NC]
+RewriteRule ^modules/payroll/edit_payslip\.php$ payroll.php?desk=edit-payslip [L,QSA,NC]
+RewriteRule ^modules/payroll/settings\.php$ payroll.php?desk=settings [L,QSA,NC]
+RewriteRule ^modules/payroll/my_payslips\.php$ payroll.php?desk=my-payslips [L,QSA,NC]
+# Website module
+RewriteRule ^website/quotes/?$ website.php?module=website&view=quotes [L,QSA,NC]
+RewriteRule ^website/web-sales/?$ website.php?module=website&view=web-sales [L,QSA,NC]
+RewriteRule ^website/dashboard/?$ website.php?module=website&view=dashboard [L,QSA,NC]
+RewriteRule ^website/advertisements/email/?$ website.php?module=website&view=advertisements-email [L,QSA,NC]
+RewriteRule ^website/advertisements/?$ website.php?module=website&view=advertisements-email [L,QSA,NC]
+RewriteRule ^website/?$ website.php?module=website [L,QSA,NC]
+RewriteRule ^modules/website/?$ website.php?module=website [L,QSA,NC]
+RewriteRule ^modules/website/index(\.php)?/?$ website.php?module=website [L,QSA,NC]
+RewriteRule ^stock/web-services/?$ website.php?module=website [L,QSA,NC]
+# Letter → Laravel+React letter bridge
+RewriteRule ^letter/?$ letter.php?module=letter [L,QSA,NC]
+RewriteRule ^letter/(compose|stamp|inbox)/?$ letter.php?desk=$1&module=letter [L,QSA,NC]
+# Legacy bookmarks → absolute URL path (relative R= redirects resolve to filesystem on this host)
+RewriteRule ^write-letter/?$ /roadmaster/letter/compose?module=letter [R=302,L,QSA,NC]
+RewriteRule ^letter-records/?$ /roadmaster/letter?module=letter [R=302,L,QSA,NC]
+RewriteRule ^manage-letters/?$ /roadmaster/letter/inbox?module=letter [R=302,L,QSA,NC]
+RewriteRule ^modules/letter/?$ letter.php?module=letter [L,QSA,NC]
+RewriteRule ^modules/letter/index(\.php)?/?$ letter.php?module=letter [L,QSA,NC]
+RewriteRule ^modules/letter/compose\.php$ letter.php?desk=compose&module=letter [L,QSA,NC]
+RewriteRule ^modules/letter/inbox\.php$ letter.php?desk=inbox&module=letter [L,QSA,NC]
+RewriteRule ^modules/letter/stamp\.php$ letter.php?desk=stamp&module=letter [L,QSA,NC]
+RewriteRule ^sales/?$ sales.php [L,QSA,NC]
+RewriteRule ^sales/quote-create-spare/?$ sales.php?desk=quote-create&type=spare [L,QSA,NC]
+RewriteRule ^sales/quote-create-truck/?$ sales.php?desk=quote-create&type=truck [L,QSA,NC]
+RewriteRule ^sales/(invoices|wrong-invoices|orders|customers|customer-performance|my-sales|catalogue|customer-catalogue|pricelist|settings|quotations|quote-requests|quote-create|quote-create-spare|quote-create-truck|invoice-create|payment-create|admin-targets|admin-reassign|products-view|send-doc|order-view|invoice-view|quote-edit|invoice-edit|delivery-note)/?$ sales.php?desk=$1 [L,QSA,NC]
+RewriteRule ^sales/order/([0-9]+)/?$ sales.php?desk=order-view&id=$1 [L,QSA,NC]
+RewriteRule ^sales/invoice/([0-9]+)/?$ sales.php?desk=invoice-view&id=$1 [L,QSA,NC]
+RewriteRule ^sales/quote/([0-9]+)/edit/?$ sales.php?desk=quote-edit&id=$1 [L,QSA,NC]
+RewriteRule ^sales/print/(order|invoice)/([0-9]+)/?$ sales.php?desk=print-$1&id=$2 [L,QSA,NC]
+# Allow ?id= when path has no numeric segment (legacy / query-style links).
+RewriteRule ^sales/print/(order|invoice)/?$ sales.php?desk=print-$1 [L,QSA,NC]
+RewriteRule ^stock/?$ stock.php [L,QSA,NC]
+RewriteRule ^stock/(dashboard|catalogue|settings|product-detail|products|product-view|product-create|product-edit|products-import|categories|category-add|category-edit|brands|brand-edit|uploads|uploads-upload|uploads-recycle|suppliers|supplier-add|supplier-edit|supplier-view|statements|shipments|shipment-create|shipment-edit|shipment-view|shipment-receive|shipment-import|shippers|shipper-add|shipper-edit|purchases|purchase-create|purchase-edit|purchase-view|purchase-receive|purchase-classification|purchase-payments|purchase-receipt-audit|replenishment|reports|reports-purchases|movements|stock-adjust|stock-batches|transfers|fleet-parts|analytics)/?$ stock.php?desk=$1 [L,QSA,NC]
+RewriteRule ^stock/product/([0-9]+)/?$ stock.php?desk=product-view&id=$1 [L,QSA,NC]
+RewriteRule ^stock/edit\.php$ stock.php?desk=product-edit [L,QSA,NC]
+RewriteRule ^stock/purchase/([0-9]+)/?$ stock.php?desk=purchase-view&id=$1 [L,QSA,NC]
+RewriteRule ^stock/shipment/([0-9]+)/?$ stock.php?desk=shipment-view&id=$1 [L,QSA,NC]
+RewriteRule ^stock/supplier/([0-9]+)/?$ stock.php?desk=supplier-view&id=$1 [L,QSA,NC]
+
+# Legacy physical paths under ultimate/stock/modules → Laravel desks
+RewriteRule ^stock/modules/products/index\.php$ stock.php?desk=products [L,QSA,NC]
+RewriteRule ^stock/modules/products/add\.php$ stock.php?desk=product-create [L,QSA,NC]
+RewriteRule ^stock/modules/products/edit\.php$ stock.php?desk=product-edit [L,QSA,NC]
+RewriteRule ^stock/modules/products/view\.php$ stock.php?desk=product-view [L,QSA,NC]
+RewriteRule ^stock/modules/products/categories\.php$ stock.php?desk=categories [L,QSA,NC]
+RewriteRule ^stock/modules/products/bulk_import\.php$ stock.php?desk=products-import [L,QSA,NC]
+RewriteRule ^stock/modules/suppliers/index\.php$ stock.php?desk=suppliers [L,QSA,NC]
+RewriteRule ^stock/modules/suppliers/add\.php$ stock.php?desk=supplier-add [L,QSA,NC]
+RewriteRule ^stock/modules/suppliers/edit\.php$ stock.php?desk=supplier-edit [L,QSA,NC]
+RewriteRule ^stock/modules/suppliers/view\.php$ stock.php?desk=supplier-view [L,QSA,NC]
+RewriteRule ^stock/modules/brands/index\.php$ stock.php?desk=brands [L,QSA,NC]
+RewriteRule ^stock/modules/brands/edit\.php$ stock.php?desk=brand-edit [L,QSA,NC]
+RewriteRule ^stock/modules/shipments/index\.php$ stock.php?desk=shipments [L,QSA,NC]
+RewriteRule ^stock/modules/shippers/index\.php$ stock.php?desk=shippers [L,QSA,NC]
+RewriteRule ^stock/modules/shippers/add\.php$ stock.php?desk=shipper-add [L,QSA,NC]
+RewriteRule ^stock/modules/shippers/edit\.php$ stock.php?desk=shipper-edit [L,QSA,NC]
+RewriteRule ^stock/modules/transfers/index\.php$ stock.php?desk=transfers [L,QSA,NC]
+RewriteRule ^stock/modules/fleet_parts/index\.php$ stock.php?desk=fleet-parts [L,QSA,NC]
+RewriteRule ^stock/modules/analytics/index\.php$ stock.php?desk=analytics [L,QSA,NC]
+RewriteRule ^stock/modules/purchases/index\.php$ stock.php?desk=purchases [L,QSA,NC]
+RewriteRule ^stock/modules/purchases/domestic_create\.php$ stock.php?desk=purchase-create [L,QSA,NC]
+RewriteRule ^stock/modules/purchases/view_po\.php$ stock.php?desk=purchase-view [L,QSA,NC]
+RewriteRule ^stock/modules/purchases/edit\.php$ stock.php?desk=purchase-edit [L,QSA,NC]
+RewriteRule ^stock/modules/stock/movements\.php$ stock.php?desk=movements [L,QSA,NC]
+RewriteRule ^stock/modules/uploads/index\.php$ stock.php?desk=uploads [L,QSA,NC]
+RewriteRule ^stock/modules/reports/replenishment\.php$ stock.php?desk=replenishment [L,QSA,NC]
+RewriteRule ^stock/modules/reports/stock\.php$ stock.php?desk=reports [L,QSA,NC]
+RewriteRule ^stock/modules/statements/supplier\.php$ stock.php?desk=statements [L,QSA,NC]
+RewriteRule ^stock/catalogue\.php$ stock.php?desk=catalogue [L,QSA,NC]
+RewriteRule ^stock/settings\.php$ stock.php?desk=settings [L,QSA,NC]
+RewriteRule ^stock/dashboard\.php$ stock.php [L,QSA,NC]
+RewriteRule ^stock/index\.php$ stock.php [L,QSA,NC]
+
+# Any other missing file under ultimate/stock/ → parent stock/ tree (stops Oops 404s)
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteRule ^stock/(.+)$ ../stock/$1?company_slug=roadmaster&module=stocks [L,QSA]
+
+# Hub: always hit accounting.php (never bare directory). Physical ultimate/accounting/
+# exists for subpage stubs; without this, DirectorySlash → /accounting/ can skip the hub.
+RewriteRule ^accounting/index\.php$ accounting.php [L,QSA,NC]
+RewriteRule ^accounting/?$ accounting.php [L,QSA,NC]
+# Accounting sub-pages: prefer local stubs under ultimate/accounting/, else app-root.
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteRule ^accounting/([^./]+)/?$ ../accounting/$1.php?company_slug=roadmaster&module=accounting [L,QSA,NC]
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteRule ^accounting/([^./]+)\.php$ ../accounting/$1.php?company_slug=roadmaster&module=accounting [L,QSA,NC]
+RewriteRule ^payment-vouchers/?$ payment-vouchers.php [L,QSA,NC]
+RewriteRule ^revenue/?$ revenue.php [L,QSA,NC]
+# Extensionless revenue desk URLs (sidebar / bookmarks omit .php)
+RewriteRule ^revenue_entries/?$ revenue_entries.php [L,QSA,NC]
+RewriteRule ^revenue_create/?$ revenue_create.php [L,QSA,NC]
+RewriteRule ^revenue_import/?$ revenue_import.php [L,QSA,NC]
+
+# customer_statement lives at app root — proxy when missing under ultimate/
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteRule ^customer_statement/(.*)$ ../customer_statement/$1?company_slug=roadmaster [L,QSA]
+
+# store-management-system lives at app root (no physical roadmaster/store-management-system).
+# Without this proxy, /roadmaster/store-management-system/* is a hard Apache 404.
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule ^store-management-system/?$ ../store-management-system/index.php?company_slug=roadmaster [L,QSA]
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteRule ^store-management-system/(.*)$ ../store-management-system/$1?company_slug=roadmaster [L,QSA]
+
+# PV tasks — always proxy to the real employee page (NC covers case typos on Linux).
+# Use ../ relative to ultimate/ so local /ultitech_erp installs work (absolute /employee fails on XAMPP).
+RewriteRule ^employee/pending-voucher-tasks\.php$ ../employee/pending-voucher-tasks.php?company_slug=roadmaster [L,QSA,NC]
+
+# Missing root-level *.php under ultimate/ ? pages/ via parent router, else parent root file.
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{DOCUMENT_ROOT}/../pages/$1 -f
+RewriteRule ^([^/]+\.php)$ ../page-router.php?company_slug=roadmaster&__page=$1 [L,QSA]
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{DOCUMENT_ROOT}/pages/$1 -f
+RewriteRule ^([^/]+\.php)$ ../page-router.php?company_slug=roadmaster&__page=$1 [L,QSA]
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{DOCUMENT_ROOT}/public_html/pages/$1 -f
+RewriteRule ^([^/]+\.php)$ ../page-router.php?company_slug=roadmaster&__page=$1 [L,QSA]
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteRule ^([^/]+\.php)$ ../$1?company_slug=roadmaster [L,QSA]
+
+# Missing employee/* under ultimate/employee/ → parent employee/ (stubs like account.php still win via !-f)
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteRule ^employee/(.+)$ ../employee/$1?company_slug=roadmaster [L,QSA]
+
+# Performance / weekly_tasks (no physical roadmaster/weekly_tasks — must proxy parent)
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteRule ^weekly_tasks/?$ ../weekly_tasks/index.php?company_slug=roadmaster&module=tasks [L,QSA]
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteRule ^weekly_tasks/index(\.php)?/?$ ../weekly_tasks/index.php?company_slug=roadmaster [L,QSA]
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteRule ^weekly_tasks/(.+)$ ../weekly_tasks/$1?company_slug=roadmaster [L,QSA]
+
+# Driver KPI — Delivery / Ride service recording desks
+RewriteRule ^driver-kpi/?$ driver-kpi/index.php?module=driver_kpi [L,QSA,NC]
+RewriteRule ^driver-kpi/index(\.php)?/?$ driver-kpi/index.php?module=driver_kpi [L,QSA,NC]
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule ^driver-kpi/([^./]+)/?$ driver-kpi/$1.php [L,QSA,NC]
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteRule ^driver-kpi/(.+)$ ../driver-kpi/$1?company_slug=roadmaster [L,QSA]
+
+# ERP desks live at app-root /erp/* (no physical roadmaster/erp/ tree).
+# Extensionless .../index must map to index.php or Apache serves the custom 404.
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule ^erp/outstanding-invoices/?$ ../erp/outstanding-invoices/index.php?company_slug=roadmaster&module=outstanding [L,QSA]
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule ^erp/outstanding-invoices/index(\.php)?/?$ ../erp/outstanding-invoices/index.php?company_slug=roadmaster&module=outstanding [L,QSA]
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteRule ^erp/outstanding-invoices/(.+)$ ../erp/outstanding-invoices/$1?company_slug=roadmaster&module=outstanding [L,QSA]
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule ^erp/(.+)/index/?$ ../erp/$1/index.php?company_slug=roadmaster [L,QSA]
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule ^erp/([^/]+)/?$ ../erp/$1/index.php?company_slug=roadmaster [L,QSA]
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteRule ^erp/(.+)$ ../erp/$1?company_slug=roadmaster [L,QSA]
+
+# Settings hub (extensionless select-module link → settings.php)
+RewriteRule ^admin/settings/?$ admin/settings.php [L,QSA,NC]
+
+# Extensionless admin/*.php under ultimate/ (when stub missing, proxy parent)
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{DOCUMENT_ROOT}/public_html/admin/$1.php -f
+RewriteRule ^admin/([^./]+)/?$ ../admin/$1.php?company_slug=roadmaster [L,QSA]
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{DOCUMENT_ROOT}/admin/$1.php -f
+RewriteRule ^admin/([^./]+)/?$ ../admin/$1.php?company_slug=roadmaster [L,QSA]
+
+# Payment Vouchers React API — always parent admin API (avoid nested session store).
+RewriteRule ^admin/dashboard-ui/api/([^/]+\.php)$ ../admin/dashboard-ui/api/$1?company_slug=roadmaster [L,QSA,NC]
+
+# Missing admin/* under ultimate/ → parent admin/ (voucher desks, APIs, assets)
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteRule ^admin/(.+)$ ../admin/$1?company_slug=roadmaster [L,QSA]
+
+# ultimate/modules only has a few stubs — proxy missing ERP module files to parent.
+# Do not gate on %{DOCUMENT_ROOT}/modules (fails when app lives in a subfolder / local XAMPP).
+# Keep !-d so real stub directories (balances/, email/, payroll/, sales/) are not rewritten away.
+# Extensionless .../index must map to index.php (otherwise Apache/Laravel catch-alls misfire).
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule ^modules/(.+)/index/?$ ../modules/$1/index.php?company_slug=roadmaster [L,QSA]
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule ^modules/([^/]+)/?$ ../modules/$1/index.php?company_slug=roadmaster [L,QSA]
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule ^modules/(.+)$ ../modules/$1?company_slug=roadmaster [L,QSA]
+
+# Real files/dirs under ultimate/ (todo, deliveries, attendance, stock/..., balances, …)
+# Exclude accounting hub: physical ultimate/accounting/ must not win over accounting.php.
+RewriteCond %{REQUEST_URI} !/accounting/?$ [NC]
+RewriteCond %{REQUEST_FILENAME} -f [OR]
+RewriteCond %{REQUEST_FILENAME} -d
+RewriteRule ^ - [L]
+
+# Extensionless → local stub under ultimate/ (single segment only: revenue_entries → revenue_entries.php).
+# Multi-segment paths (accounting/journal-entries) must use explicit proxies above — a broad
+# (.+) rule here can recurse with parent .htaccess and hit AH00124.
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteCond %{REQUEST_FILENAME}.php -f
+RewriteRule ^([^/]+)/?$ $1.php [L,QSA]
+
+# Generic extensionless proxy to parent app (single segment only)
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteCond %{DOCUMENT_ROOT}/$1.php -f
+RewriteRule ^([^/]+)/?$ ../$1.php?company_slug=roadmaster [L,QSA]
+
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteCond %{DOCUMENT_ROOT}/public_html/$1.php -f
+RewriteRule ^([^/]+)/?$ ../$1.php?company_slug=roadmaster [L,QSA]

@@ -21,7 +21,7 @@ $GLOBALS['_erp_header_style_linked'] = true;
     <?= mySalesDeskShellHeadExtras() ?>
     <?= $mySalesHeadMarkup ?>
 </head>
-<body class="dashboard sales-dashboard page-exp-desk exp-dashboard-page page-my-sales-desk">
+<body class="dashboard sales-dashboard page-sales-module page-exp-desk exp-dashboard-page page-my-sales-desk">
 
 <?php include __DIR__ . '/../../../includes/header_employee.php'; ?>
 

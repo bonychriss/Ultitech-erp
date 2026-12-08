@@ -243,7 +243,9 @@ function sales_ad_slider_products(array $similar, array $items, int $max = 8): a
         }
         $id = (int) ($row['id'] ?? 0);
         $name = trim((string) ($row['name'] ?? ''));
-        if ($name === '') {
+        $imageUrl = trim((string) ($row['image_url'] ?? ''));
+        // Public advertise cards must show a real product photo.
+        if ($name === '' || $imageUrl === '') {
             return;
         }
         $key = $id > 0 ? 'id:' . $id : 'name:' . mb_strtolower($name);
@@ -260,7 +262,7 @@ function sales_ad_slider_products(array $similar, array $items, int $max = 8): a
             'category_name' => (string) ($row['category_name'] ?? ''),
             'brand' => (string) ($row['brand'] ?? ''),
             'description' => trim((string) ($row['description'] ?? '')),
-            'image_url' => (string) ($row['image_url'] ?? ''),
+            'image_url' => $imageUrl,
             'product_code' => (string) ($row['product_code'] ?? ''),
         ];
     };
@@ -279,13 +281,30 @@ function sales_ad_slider_products(array $similar, array $items, int $max = 8): a
             $name = sales_document_advertise_clean_label($name);
         }
         $img = '';
-        if ($pid > 0 && function_exists('stock_product_list_image_url')) {
-            $file = trim((string) ($item['main_image'] ?? $item['image'] ?? ''));
+        if ($pid > 0 && function_exists('sales_document_advertise_product_image_url')) {
+            $img = sales_document_advertise_product_image_url(
+                $pid,
+                (string) ($item['main_image'] ?? ''),
+                (string) ($item['image'] ?? ''),
+                'large'
+            );
+        } elseif ($pid > 0 && function_exists('stock_product_list_image_url')) {
+            $file = function_exists('sales_document_advertise_pick_image_file')
+                ? sales_document_advertise_pick_image_file(
+                    (string) ($item['main_image'] ?? ''),
+                    (string) ($item['image'] ?? '')
+                )
+                : trim((string) ($item['main_image'] ?? $item['image'] ?? ''));
             if ($file !== '') {
                 $img = (string) stock_product_list_image_url($pid, $file, 'large');
             }
         } elseif ($pid > 0 && function_exists('sales_product_image_url')) {
-            $img = (string) sales_product_image_url($pid, (string) ($item['main_image'] ?? ''), 'large');
+            $file = function_exists('sales_document_advertise_pick_image_file')
+                ? sales_document_advertise_pick_image_file((string) ($item['main_image'] ?? ''), null)
+                : trim((string) ($item['main_image'] ?? ''));
+            if ($file !== '') {
+                $img = (string) sales_product_image_url($pid, $file, 'large');
+            }
         }
         $push([
             'id' => $pid,
@@ -305,13 +324,33 @@ $h = static function ($value): string {
     return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
 };
 
+$productSlideMax = $advertiseLayout === 2 ? 12 : 8;
 $products = sales_ad_slider_products(
     is_array($similar) ? $similar : [],
     is_array($docItems) ? $docItems : [],
-    $advertiseLayout === 2 ? 12 : 8
+    $productSlideMax
 );
 if ($advertiseLayout === 2 || $companySlugHint === 'ultimate') {
     $products = sales_ad_filter_ppe_products($products);
+}
+// Drop placeholder / missing photos and top up from catalogue products that have images.
+$seedExcludeIds = [];
+foreach (array_merge(is_array($similar) ? $similar : [], is_array($docItems) ? $docItems : [], $products) as $seedRow) {
+    if (!is_array($seedRow)) {
+        continue;
+    }
+    $sid = (int) ($seedRow['id'] ?? $seedRow['product_id'] ?? 0);
+    if ($sid > 0) {
+        $seedExcludeIds[] = $sid;
+    }
+}
+if (function_exists('sales_document_advertise_ensure_imaged_products')) {
+    $products = sales_document_advertise_ensure_imaged_products(
+        $pdoDb,
+        is_array($products) ? $products : [],
+        $productSlideMax,
+        $seedExcludeIds
+    );
 }
 if (is_array($inquiryProduct) && ($inquiryProduct['image'] ?? '') === '' && !empty($inquiryProduct['id'])) {
     foreach ($products as $sp) {
@@ -349,7 +388,7 @@ $pageTitle = $docNumber !== '' ? ($docLabel . ' ' . $docNumber) : $docLabel;
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="robots" content="noindex,nofollow">
-    <title><?= $h($companyName) ?> ù Products</title>
+    <title><?= $h($companyName) ?> ÔøΩ Products</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">

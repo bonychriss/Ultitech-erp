@@ -417,14 +417,60 @@ $docFontImport = function_exists('sales_document_font_import_css')
         }
     }
 
-    .truck-sheet > .document-footer-closing {
+    .truck-sheet > .truck-doc-end,
+    .truck-sheet-second > .truck-doc-end {
         margin-top: auto !important;
         padding-top: 16px;
+        padding-bottom: 4px;
         flex-shrink: 0;
+        display: block !important;
+        position: relative;
+        width: 100%;
+        box-sizing: border-box;
+        text-align: center;
+        min-height: 128px;
+    }
+
+    .truck-sheet > .truck-doc-end > .document-footer-closing,
+    .truck-sheet-second > .truck-doc-end > .document-footer-closing {
+        margin-top: 0 !important;
+        padding-top: 0 !important;
+        padding-left: 0;
+        padding-right: 140px;
+        width: 100%;
+        text-align: center !important;
+    }
+
+    .truck-sheet .document-qr-block,
+    .truck-sheet-second .document-qr-block {
+        display: block !important;
+        visibility: visible !important;
+        opacity: 1 !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        text-align: center !important;
+        position: absolute !important;
+        right: 0;
+        bottom: 0;
+        z-index: 6;
+    }
+
+    .truck-sheet .document-qr-image,
+    .truck-sheet-second .document-qr-image {
+        width: 96px !important;
+        height: 96px !important;
+        max-width: 96px !important;
+        max-height: 96px !important;
+        min-width: 96px !important;
+        min-height: 96px !important;
+        display: block !important;
+        object-fit: contain !important;
+        background: #fff !important;
     }
 
     @media print {
-        .truck-sheet > .document-footer-closing {
+        .truck-sheet > .truck-doc-end,
+        .truck-sheet-second > .truck-doc-end {
             position: absolute;
             left: 10mm;
             right: 10mm;
@@ -750,6 +796,8 @@ $docFontImport = function_exists('sales_document_font_import_css')
         page-break-before: always;
         break-before: page;
         border: 1px solid #eee; /* Added border for browser visibility */
+        display: flex;
+        flex-direction: column;
     }
 
     @media screen {
@@ -1005,7 +1053,10 @@ $docFontImport = function_exists('sales_document_font_import_css')
     if ($truckPayHtml === '' && $truckPay !== '') {
         $truckPayHtml = nl2br(htmlspecialchars($truckPay));
     }
-    $truckTerms = $pick($company_settings, 'truck_terms', 'spare_terms');
+    $truckOrderTerms = trim((string) ($invoice['terms_conditions'] ?? $invoice['notes'] ?? ''));
+    $truckTerms = $truckOrderTerms !== ''
+        ? $truckOrderTerms
+        : $pick($company_settings, 'truck_terms', 'spare_terms');
     $truckValidity = $pick($company_settings, 'truck_validity', 'spare_validity');
     $truckReturn = $pick($company_settings, 'truck_return_policy', 'spare_return_policy');
 
@@ -1171,9 +1222,30 @@ $docFontImport = function_exists('sales_document_font_import_css')
     <div class="truck-continued-hint" style="margin-top: 40px; text-align: center; color: #777; font-size: 10px;">
         Continued on next page — terms, remarks &amp; signature
     </div>
-    <?php elseif (!empty($document_footer_closing)): ?>
-    <?php include __DIR__ . '/../../includes/document-footer-message.php'; ?>
-
+    <?php else: ?>
+    <div class="truck-doc-end avoid-break">
+        <?php
+        $__truckKeepFooterClosing = !empty($document_footer_closing);
+        if (!$__truckKeepFooterClosing) {
+            $company_settings = is_array($company_settings ?? null) ? $company_settings : [];
+            $__truckFooterBackup = $company_settings['document_footer_message'] ?? null;
+            $__truckWebsiteBackup = $company_settings['company_website'] ?? ($company_settings['website'] ?? null);
+            $company_settings['document_footer_message'] = '';
+            $company_settings['company_website'] = '';
+            $company_settings['website'] = '';
+        }
+        include __DIR__ . '/../../includes/document-footer-message.php';
+        if (!$__truckKeepFooterClosing) {
+            if ($__truckFooterBackup !== null) {
+                $company_settings['document_footer_message'] = $__truckFooterBackup;
+            }
+            if ($__truckWebsiteBackup !== null) {
+                $company_settings['company_website'] = $__truckWebsiteBackup;
+                $company_settings['website'] = $__truckWebsiteBackup;
+            }
+        }
+        ?>
+    </div>
     <?php endif; ?>
 </div>
 
@@ -1249,7 +1321,29 @@ $docFontImport = function_exists('sales_document_font_import_css')
         </div>
     </div>
 
-    <?php if (!empty($document_footer_closing)) { include __DIR__ . '/../../includes/document-footer-message.php'; } ?>
+    <div class="truck-doc-end avoid-break">
+        <?php
+        $__truckKeepFooterClosing2 = !empty($document_footer_closing);
+        if (!$__truckKeepFooterClosing2) {
+            $company_settings = is_array($company_settings ?? null) ? $company_settings : [];
+            $__truckFooterBackup2 = $company_settings['document_footer_message'] ?? null;
+            $__truckWebsiteBackup2 = $company_settings['company_website'] ?? ($company_settings['website'] ?? null);
+            $company_settings['document_footer_message'] = '';
+            $company_settings['company_website'] = '';
+            $company_settings['website'] = '';
+        }
+        include __DIR__ . '/../../includes/document-footer-message.php';
+        if (!$__truckKeepFooterClosing2) {
+            if ($__truckFooterBackup2 !== null) {
+                $company_settings['document_footer_message'] = $__truckFooterBackup2;
+            }
+            if ($__truckWebsiteBackup2 !== null) {
+                $company_settings['company_website'] = $__truckWebsiteBackup2;
+                $company_settings['website'] = $__truckWebsiteBackup2;
+            }
+        }
+        ?>
+    </div>
 
 </div>
 <?php endif; ?>

@@ -30,6 +30,7 @@ import {
   applyInvoicedStatusToRows,
 } from '../utils/invoiceTransform';
 import { downloadSalesDocPdfViaPrintUrl } from '../utils/listPdfDownload';
+import { pickQuotationType } from '../utils/quotationTypePicker';
 
 const AVATAR_STYLES = [
   { background: '#e0f2fe', color: '#0369a1' },
@@ -595,24 +596,9 @@ export default function SalesOrdersListPage() {
       window.location.href = urls.create_new || 'create.php?mode=new';
       return;
     }
-    if (typeof window.Swal === 'undefined') {
-      window.location.href = urls.create_spare || 'create.php?mode=new&type=spare';
-      return;
-    }
-    window.Swal.fire({
-      title: 'Select Quotation Type',
-      text: 'What kind of quotation would you like to create?',
-      icon: 'question',
-      showDenyButton: true,
-      showCancelButton: true,
-      confirmButtonText: '<i class="fas fa-truck me-2"></i> Truck Quote',
-      denyButtonText: '<i class="fas fa-cogs me-2"></i> Spare Part Quote',
-      confirmButtonColor: '#714b67',
-      denyButtonColor: '#008784',
-      cancelButtonColor: '#94a3b8',
-    }).then((result) => {
-      if (result.isConfirmed) window.location.href = urls.create_truck || 'create.php?mode=new&type=truck';
-      else if (result.isDenied) window.location.href = urls.create_spare || 'create.php?mode=new&type=spare';
+    pickQuotationType({
+      truckUrl: urls.create_truck || 'create.php?mode=new&type=truck',
+      spareUrl: urls.create_spare || 'create.php?mode=new&type=spare',
     });
   }
 

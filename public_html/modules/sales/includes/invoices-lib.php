@@ -242,6 +242,8 @@ function invoicesDeskShellHeadExtras(): string
         if (function_exists('erp_dark_theme_css_url')) {
             $parts[] = '<link rel="stylesheet" id="erp-dark-theme" href="' . htmlspecialchars(erp_dark_theme_css_url(), ENT_QUOTES, 'UTF-8') . '">';
         }
+        $lightPath = dirname(__DIR__) . '/includes/sales-light-sidebar.css';
+        $parts[] = '<link rel="stylesheet" href="' . htmlspecialchars(app_url('/modules/sales/includes/sales-light-sidebar.css') . '?v=' . (is_file($lightPath) ? filemtime($lightPath) : time()), ENT_QUOTES, 'UTF-8') . '">';
     }
 
     return implode("\n    ", $parts);

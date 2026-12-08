@@ -112,6 +112,12 @@ function mySalesDeskShellHeadExtras(): string
         : (function_exists('app_url') ? app_url('/modules/sales/dashboard/dashboard.css') : '/modules/sales/dashboard/dashboard.css'))
         . '?v=' . $dashCssVer;
     $parts[] = '<link rel="stylesheet" href="' . htmlspecialchars($dashCssUrl, ENT_QUOTES, 'UTF-8') . '">';
+    if (function_exists('dashboardDeskLightSidebarCssUrl')) {
+        $parts[] = '<link rel="stylesheet" href="' . htmlspecialchars(dashboardDeskLightSidebarCssUrl(), ENT_QUOTES, 'UTF-8') . '">';
+    } elseif (function_exists('app_url')) {
+        $lightPath = dirname(__DIR__) . '/includes/sales-light-sidebar.css';
+        $parts[] = '<link rel="stylesheet" href="' . htmlspecialchars(app_url('/modules/sales/includes/sales-light-sidebar.css') . '?v=' . (is_file($lightPath) ? filemtime($lightPath) : time()), ENT_QUOTES, 'UTF-8') . '">';
+    }
 
     return implode("\n    ", $parts);
 }

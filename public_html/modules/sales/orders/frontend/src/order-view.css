@@ -517,6 +517,31 @@
   overflow: visible;
 }
 
+.ov-document-wrap .document-qr-block,
+.ov-document-wrap .document-qr-frame,
+.ov-document-wrap .document-qr-image {
+  display: block !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+}
+
+.ov-document-wrap .document-qr-block {
+  position: relative;
+  z-index: 6;
+  clear: both;
+}
+
+.ov-document-wrap .document-qr-image {
+  width: 96px !important;
+  height: 96px !important;
+  max-width: 96px !important;
+  max-height: 96px !important;
+  min-width: 80px !important;
+  min-height: 80px !important;
+  object-fit: contain !important;
+  background: #fff !important;
+}
+
 .ov-document-wrap .quot-sheet-header,
 .ov-document-wrap .sheet-header,
 .ov-document-wrap .sheet-header-title {

@@ -52,6 +52,11 @@ final class DashboardShell
             }
         }
         $headExtras .= '<link rel="stylesheet" href="' . htmlspecialchars($assets['dashCssUrl'], ENT_QUOTES, 'UTF-8') . '">';
+        $lightSidebarPath = rtrim((string) config('erp.app_root'), '\\/') . '/modules/sales/includes/sales-light-sidebar.css';
+        $lightSidebarUrl = function_exists('app_url')
+            ? app_url('/modules/sales/includes/sales-light-sidebar.css') . '?v=' . (is_file($lightSidebarPath) ? (string) filemtime($lightSidebarPath) : (string) time())
+            : '/public_html/modules/sales/includes/sales-light-sidebar.css';
+        $headExtras .= "\n" . '<link rel="stylesheet" href="' . htmlspecialchars($lightSidebarUrl, ENT_QUOTES, 'UTF-8') . '">';
 
         $headMarkup = $headExtras . "\n"
             . '<link rel="stylesheet" crossorigin href="'
@@ -93,7 +98,7 @@ final class DashboardShell
 
         return [
             'pageTitle' => $headerChrome['pageTitle'],
-            'bodyClass' => 'page-exp-desk exp-dashboard-page sales-dashboard page-sales-dashboard-desk page-sales-laravel page-erp-laravel'
+            'bodyClass' => 'page-sales-module page-exp-desk exp-dashboard-page sales-dashboard page-sales-dashboard-desk page-sales-laravel page-erp-laravel'
                 . ($isStatistics ? ' page-sales-statistics-desk' : ''),
             'headMarkup' => $headMarkup,
             'footerScripts' => $footerScripts,

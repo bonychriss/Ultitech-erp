@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ImageOff, Loader2, Trash2, X } from 'lucide-react';
+import { ChevronDown, ImageOff, Loader2, Trash2, X } from 'lucide-react';
 import { fetchCreateInit, fetchExchangeRate, fetchQuoteEditInit, fetchInvoiceEditInit, submitCreateInvoice, submitCreateQuote, submitQuoteEdit, submitInvoiceEdit } from '../api/invoicesDesk';
 
 const FLAG_BASE = 'https://flagcdn.com/w40/';
@@ -450,6 +450,8 @@ export default function InvoiceCreatePage({ mode = 'create' }) {
   const [dueDate, setDueDate] = useState(dueDateIso());
   const [validUntil, setValidUntil] = useState(validUntilIso());
   const [leadTime, setLeadTime] = useState('');
+  const [termsConditions, setTermsConditions] = useState('');
+  const [termsOpen, setTermsOpen] = useState(false);
   const [orderType, setOrderType] = useState('spare');
   const [discountAmount, setDiscountAmount] = useState(0);
   const [taxPercentage, setTaxPercentage] = useState(18);
@@ -515,6 +517,7 @@ export default function InvoiceCreatePage({ mode = 'create' }) {
         setDueDate(order.due_date || dueDateIso());
         setValidUntil(order.valid_until || validUntilIso());
         setLeadTime(order.lead_time || '');
+        setTermsConditions(order.terms_conditions || order.notes || '');
         setDiscountAmount(Number(order.discount_amount) || 0);
         setTaxPercentage(Number(order.tax_percentage) || 18);
         setShippingCharges(Number(order.shipping_charges) || 0);
@@ -614,6 +617,7 @@ export default function InvoiceCreatePage({ mode = 'create' }) {
         if (draft.dueDate) setDueDate(String(draft.dueDate));
         if (draft.validUntil) setValidUntil(String(draft.validUntil));
         if (draft.leadTime != null) setLeadTime(String(draft.leadTime));
+        if (draft.termsConditions != null) setTermsConditions(String(draft.termsConditions));
         // Never let a draft flip spare <-> truck on dedicated create pages.
         if (draft.discountAmount != null) setDiscountAmount(Number(draft.discountAmount) || 0);
         if (draft.taxPercentage != null) setTaxPercentage(Number(draft.taxPercentage) || 18);
@@ -711,6 +715,9 @@ export default function InvoiceCreatePage({ mode = 'create' }) {
       if (docIsQuote) {
         setInvoiceDate(todayIso());
       }
+      if (!(draft && draft.termsConditions != null) && data.default_terms_conditions) {
+        setTermsConditions(String(data.default_terms_conditions));
+      }
     } catch (err) {
       setErrors([err instanceof Error ? err.message : 'Failed to load form.']);
     } finally {
@@ -730,6 +737,7 @@ export default function InvoiceCreatePage({ mode = 'create' }) {
       dueDate,
       validUntil,
       leadTime,
+      termsConditions,
       orderType: effectiveOrderType,
       discountAmount,
       taxPercentage,
@@ -750,6 +758,7 @@ export default function InvoiceCreatePage({ mode = 'create' }) {
     dueDate,
     validUntil,
     leadTime,
+    termsConditions,
     effectiveOrderType,
     orderType,
     discountAmount,
@@ -1084,6 +1093,7 @@ export default function InvoiceCreatePage({ mode = 'create' }) {
       formData.append('due_date', dueDate);
     }
     formData.append('lead_time', leadTime);
+    formData.append('terms_conditions', termsConditions);
     formData.append('order_type', supportsTruckInvoices ? effectiveOrderType : 'spare');
     formData.append('subtotal', totals.subtotal.toFixed(2));
     formData.append('discount_amount', String(discountAmount));
@@ -1346,6 +1356,7 @@ export default function InvoiceCreatePage({ mode = 'create' }) {
                 </div>
               </div>
             )}
+
           </section>
 
           <section className="exp-create-section inv-en-card" id="invoice-lines">
@@ -1687,6 +1698,42 @@ export default function InvoiceCreatePage({ mode = 'create' }) {
               </div>
             </div>
           </section>
+
+          {isQuote && (
+            <section className={`exp-create-section inv-en-card inv-en-card--foldable${termsOpen ? ' is-open' : ''}`} id="quote-terms">
+              <button
+                type="button"
+                className="inv-en-card-head inv-en-card-head--toggle"
+                onClick={() => setTermsOpen((open) => !open)}
+                aria-expanded={termsOpen}
+                aria-controls="quote-terms-panel"
+              >
+                <h2>
+                  Terms and conditions
+                  {!termsOpen ? (
+                    <span className="inv-en-fold-dot" title="Click to open terms and conditions" aria-hidden="true" />
+                  ) : null}
+                </h2>
+                <span className="inv-en-fold-meta">
+                  <ChevronDown size={18} className="inv-en-fold-chevron" aria-hidden />
+                </span>
+              </button>
+              {termsOpen ? (
+                <div className="inv-en-field inv-en-field--terms" id="quote-terms-panel">
+                  <textarea
+                    id="quote-terms-conditions"
+                    className="exp-create-input inv-en-terms-input"
+                    rows={5}
+                    value={termsConditions}
+                    onChange={(e) => setTermsConditions(e.target.value)}
+                    placeholder="Enter terms and conditions for this quotation…"
+                    aria-label="Terms and conditions"
+                  />
+                  <div className="exp-create-help">Shown on the quotation document. Defaults from Sales settings; edit per quote as needed.</div>
+                </div>
+              ) : null}
+            </section>
+          )}
 
           <div className="exp-create-actions">
             <button type="button" className="exp-create-btn-cancel" onClick={() => { window.location.href = indexUrl; }} disabled={saving}>

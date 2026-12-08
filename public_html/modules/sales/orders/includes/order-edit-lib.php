@@ -328,6 +328,16 @@ function sales_process_quote_update(array $input, int $orderId, bool $allowAnySt
             $setParts[] = 'order_type = ?';
             $updateValues[] = $orderType;
         }
+        $hasTermsConditions = in_array('terms_conditions', $soCols, true);
+        $hasNotes = in_array('notes', $soCols, true);
+        $termsText = trim((string) ($input['terms_conditions'] ?? $input['notes'] ?? ''));
+        if ($hasTermsConditions) {
+            $setParts[] = 'terms_conditions = ?';
+            $updateValues[] = $termsText !== '' ? $termsText : null;
+        } elseif ($hasNotes) {
+            $setParts[] = 'notes = ?';
+            $updateValues[] = $termsText !== '' ? $termsText : null;
+        }
 
         $updateSql = 'UPDATE sales_orders SET ' . implode(', ', $setParts) . ' WHERE id = ?';
         $orderScope = function_exists('salesCompanyScopeSql') ? salesCompanyScopeSql('sales_orders') : ['', []];

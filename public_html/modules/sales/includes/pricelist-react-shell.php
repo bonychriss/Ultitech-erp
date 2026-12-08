@@ -3,7 +3,7 @@
  * React shell for sales price list (exp-desk layout).
  */
 $htmlLockClass = 'page-exp-desk-lock page-exp-desk-scroll';
-$bodyDeskClass = 'dashboard page-exp-desk page-exp-desk--scroll exp-dashboard-page page-pricelist-desk';
+$bodyDeskClass = 'dashboard page-sales-module page-exp-desk page-exp-desk--scroll exp-dashboard-page page-pricelist-desk';
 $GLOBALS['_erp_header_style_linked'] = true;
 ?>
 <!DOCTYPE html>

@@ -811,9 +811,9 @@ function deliveries_feedback_similar_products(PDO $pdo, array $productIds, int $
         $stmt->execute($params);
         $rows = $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
     } catch (Throwable $e) {
-        // Older schemas may lack catalogue_visibility / is_featured / brand.
-        try {
-            $sql = "
+        // Older schemas may lack catalogue_visibility / is_featured / brand / status.
+        $fallbackAttempts = [
+            "
                 SELECT p.id, p.name, p.product_code, p.description, p.unit_price, p.main_image, p.image, p.currency,
                        p.category_id, c.name AS category_name
                 FROM products p
@@ -823,15 +823,33 @@ function deliveries_feedback_similar_products(PDO $pdo, array $productIds, int $
                   " . ($categoryIds !== [] ? 'AND p.category_id IN (' . implode(',', array_fill(0, count($categoryIds), '?')) . ')' : '') . "
                 ORDER BY p.id DESC
                 LIMIT {$fetchLimit}
-            ";
-            $stmt = $pdo->prepare($sql);
-            $fallbackParams = $productIds;
-            if ($categoryIds !== []) {
-                $fallbackParams = array_merge($fallbackParams, array_values($categoryIds));
+            ",
+            "
+                SELECT p.id, p.name, p.product_code, p.description, p.unit_price, p.main_image, p.image, p.currency,
+                       p.category_id, c.name AS category_name
+                FROM products p
+                LEFT JOIN categories c ON c.id = p.category_id
+                WHERE p.id NOT IN ($excludePlaceholders)
+                  " . ($categoryIds !== [] ? 'AND p.category_id IN (' . implode(',', array_fill(0, count($categoryIds), '?')) . ')' : '') . "
+                ORDER BY p.id DESC
+                LIMIT {$fetchLimit}
+            ",
+        ];
+        $fallbackParams = $productIds;
+        if ($categoryIds !== []) {
+            $fallbackParams = array_merge($fallbackParams, array_values($categoryIds));
+        }
+        foreach ($fallbackAttempts as $sql) {
+            try {
+                $stmt = $pdo->prepare($sql);
+                $stmt->execute($fallbackParams);
+                $rows = $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
+                break;
+            } catch (Throwable $e2) {
+                $rows = [];
             }
-            $stmt->execute($fallbackParams);
-            $rows = $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
-        } catch (Throwable $e2) {
+        }
+        if ($rows === []) {
             return [];
         }
     }
@@ -847,26 +865,40 @@ function deliveries_feedback_similar_products(PDO $pdo, array $productIds, int $
             continue;
         }
 
-        $img = trim((string) ($row['main_image'] ?? ''));
-        if ($img === '') {
-            $img = trim((string) ($row['image'] ?? ''));
-        }
         $imageUrl = '';
-        if ($img !== '') {
-            if (function_exists('stock_product_list_image_url')) {
-                $imageUrl = (string) stock_product_list_image_url($pid, $img, 'large');
-            } elseif (function_exists('app_url')) {
-                $imageUrl = (string) app_url(
-                    'stock/product_image.php?' . http_build_query([
-                        'product_id' => $pid,
-                        'size' => 'large',
-                        'file' => basename($img),
-                    ])
-                );
+        if (function_exists('sales_document_advertise_product_image_url')) {
+            $imageUrl = sales_document_advertise_product_image_url(
+                $pid,
+                (string) ($row['main_image'] ?? ''),
+                (string) ($row['image'] ?? ''),
+                'large'
+            );
+        } else {
+            $img = trim((string) ($row['main_image'] ?? ''));
+            if ($img === '') {
+                $img = trim((string) ($row['image'] ?? ''));
+            }
+            $base = strtolower(basename(str_replace('\\', '/', $img)));
+            $isPlaceholder = $base === '' || in_array($base, [
+                'placeholder.jpg', 'placeholder.jpeg', 'placeholder.png', 'placeholder.webp',
+                'default.jpg', 'no-image.png', 'no_image.png',
+            ], true);
+            if (!$isPlaceholder && $img !== '') {
+                if (function_exists('stock_product_list_image_url')) {
+                    $imageUrl = (string) stock_product_list_image_url($pid, $img, 'large');
+                } elseif (function_exists('app_url')) {
+                    $imageUrl = (string) app_url(
+                        'stock/product_image.php?' . http_build_query([
+                            'product_id' => $pid,
+                            'size' => 'large',
+                            'file' => basename($img),
+                        ])
+                    );
+                }
             }
         }
 
-        // Slider needs a photo — skip blank catalogue cards first.
+        // Slider needs a real photo — skip blanks / placeholder stubs.
         if ($imageUrl === '') {
             continue;
         }

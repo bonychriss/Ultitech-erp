@@ -86,18 +86,13 @@ function KpiCard({
         <div className={`kpi-card-icon ${iconClass}`}>{icon}</div>
         <div className="kpi-card-title">{title}</div>
       </div>
-      <div className="kpi-card-main">
-        <div className="kpi-card-value">{value}</div>
-        <svg className="kpi-card-sparkline" viewBox="0 0 64 28" aria-hidden="true">
-          <path d="M1 24 11 20 18 21 27 13 34 16 42 8 49 12 57 3 63 6" />
-        </svg>
-      </div>
-      <div className="kpi-card-footer">
+      <div className="kpi-card-value">
+        {value}
         {trend != null ? (
-          <span className={`kpi-card-trend ${trendClass || ''}`}>{trend}</span>
+          <span className={`kpi-trend-indicator ${trendClass || ''}`}>{trend}</span>
         ) : null}
-        {subtext ? <div className="kpi-card-subtext">{subtext}</div> : null}
       </div>
+      {subtext ? <div className="kpi-card-subtext">{subtext}</div> : null}
     </div>
   );
 }
@@ -394,7 +389,7 @@ export default function DashboardPage() {
         />
         <KpiCard
           icon={<Clock size={14} />}
-          iconClass="green"
+          iconClass="orange"
           title="Pending Orders"
           value={formatNumber(metrics.pending_orders)}
           trend={<ArrowRight size={12} />}
@@ -413,7 +408,7 @@ export default function DashboardPage() {
         />
         <KpiCard
           icon={<AlertTriangle size={14} />}
-          iconClass="orange"
+          iconClass="red"
           title="Overdue Invoices"
           value={formatNumber(metrics.overdue_invoices)}
           trend={<ArrowUp size={12} />}
@@ -429,42 +424,50 @@ export default function DashboardPage() {
         onClose={() => setActiveKpiKey(null)}
       />
 
-      <div className="sd-dashboard-main-row">
-        <div className="dash-card sd-revenue-growth-card">
-          <GrowthChart
-            title="Sales Performance"
-            series={data.revenue_growth || {}}
-            comparisonSeries={data.quote_growth || {}}
-            orderSeries={data.order_growth || {}}
-            quoteCountSeries={data.quote_count_growth || {}}
-            theme="performance"
-            ariaLabel="Sales performance compared with quotations and orders"
-          />
+      <div className="row g-3 mb-3 sd-dashboard-main-row">
+        <div className="col-xl-8 col-lg-7">
+          <div className="dash-card sd-revenue-growth-card">
+            <GrowthChart
+              title="Sales Growth"
+              series={data.revenue_growth || {}}
+              comparisonSeries={data.quote_growth || {}}
+              seriesLabel="Sales Revenue"
+              comparisonLabel="Quotation Value"
+              theme="quote"
+              ariaLabel="Sales revenue compared with quotation value"
+            />
+          </div>
         </div>
-        <YearlyTarget yearly={data.yearly || {}} />
+        <div className="col-xl-4 col-lg-5">
+          <YearlyTarget yearly={data.yearly || {}} />
+        </div>
       </div>
 
-      <div className="sd-dashboard-bottom-row">
-        <div className="dash-card sd-recent-activity-card">
-          <div className="sd-section-card-head">
-            <h3 className="dash-card-title">
-              <i className="fas fa-clock-rotate-left me-2" aria-hidden="true" />
-              Recent Activity
-            </h3>
-            {data.urls?.orders ? (
-              <a className="sd-activity-view-all" href={data.urls.orders}>
-                View all <ArrowRight size={14} />
-              </a>
-            ) : null}
+      <div className="row g-3 sd-dashboard-bottom-row align-items-stretch">
+        <div className="col-xl-7 col-lg-7">
+          <div className="dash-card sd-recent-activity-card">
+            <div className="sd-section-card-head">
+              <h3 className="dash-card-title">
+                <i className="fas fa-clock-rotate-left me-2" aria-hidden="true" />
+                Recent Activity
+              </h3>
+              {data.urls?.orders ? (
+                <a className="sd-activity-view-all" href={data.urls.orders}>
+                  View all <ArrowRight size={14} />
+                </a>
+              ) : null}
+            </div>
+            <RecentActivity activities={data.recent_activities} />
           </div>
-          <RecentActivity activities={data.recent_activities} />
         </div>
-        <div className="dash-card sd-leaderboard-card sd-card-scroll">
-          <div className="leaderboard-header">
-            <h3 className="dash-card-title">Leaderboard</h3>
-            <span className="leaderboard-subtitle">Total Sales</span>
+        <div className="col-xl-5 col-lg-5">
+          <div className="dash-card sd-leaderboard-card sd-card-scroll">
+            <div className="leaderboard-header">
+              <h3 className="dash-card-title">Leaderboard</h3>
+              <span className="leaderboard-subtitle">Total Sales</span>
+            </div>
+            <Leaderboard rows={data.leaderboard} />
           </div>
-          <Leaderboard rows={data.leaderboard} />
         </div>
       </div>
 

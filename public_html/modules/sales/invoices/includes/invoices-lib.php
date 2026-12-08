@@ -128,12 +128,17 @@ function salesQuoteCreateHeaderSubtitle(string $pageTitle, string $module): stri
 {
     $homeUrl = function_exists('company_url') ? company_url('select-module') : '/select-module';
     $salesUrl = sales_module_url('index.php', ['module' => $module]);
-    return '<span class="vv-breadcrumb quote-create-breadcrumb" role="navigation" aria-label="Breadcrumb">'
+    $quotationsUrl = function_exists('company_url')
+        ? rtrim((string) company_url('sales/quotations'), '/') . '?module=' . rawurlencode($module)
+        : sales_module_url('orders/create.php', ['module' => $module]);
+    return '<nav class="vv-breadcrumb sales-desk-breadcrumb quote-create-breadcrumb" aria-label="Breadcrumb">'
         . '<a class="vv-breadcrumb-link erp-nav-back-ignore" href="' . htmlspecialchars($homeUrl, ENT_QUOTES, 'UTF-8') . '">Home</a>'
         . '<span class="vv-breadcrumb-sep">/</span>'
         . '<a class="vv-breadcrumb-link erp-nav-back-ignore" href="' . htmlspecialchars($salesUrl, ENT_QUOTES, 'UTF-8') . '">Sales</a>'
         . '<span class="vv-breadcrumb-sep">/</span>'
-        . '<span class="vv-breadcrumb-current">' . htmlspecialchars($pageTitle, ENT_QUOTES, 'UTF-8') . '</span></span>';
+        . '<a class="vv-breadcrumb-link erp-nav-back-ignore" href="' . htmlspecialchars($quotationsUrl, ENT_QUOTES, 'UTF-8') . '">Quotations</a>'
+        . '<span class="vv-breadcrumb-sep">/</span>'
+        . '<span class="vv-breadcrumb-current">' . htmlspecialchars($pageTitle, ENT_QUOTES, 'UTF-8') . '</span></nav>';
 }
 
 /**
@@ -618,6 +623,25 @@ function sales_invoice_create_init_data(): array
 
     $showDocumentImageColumn = sales_invoice_create_show_image_column($salesDb, $company_id, $predefinedType);
 
+    $defaultTermsConditions = '';
+    try {
+        if (function_exists('ensureSalesOrderMultiCurrencyColumns')) {
+            ensureSalesOrderMultiCurrencyColumns();
+        }
+        $settingsLib = dirname(__DIR__, 2) . '/settings/includes/settings-lib.php';
+        if (is_file($settingsLib)) {
+            require_once $settingsLib;
+        }
+        if (function_exists('sales_settings_fetch')) {
+            $salesSettings = sales_settings_fetch($salesDb, $company_id);
+            $defaultTermsConditions = $predefinedType === 'truck'
+                ? trim((string) ($salesSettings['truck_terms'] ?? ''))
+                : trim((string) ($salesSettings['spare_terms'] ?? ''));
+        }
+    } catch (Throwable $e) {
+        $defaultTermsConditions = '';
+    }
+
     return [
         'document_type' => $documentType,
         'products' => $products,
@@ -650,6 +674,7 @@ function sales_invoice_create_init_data(): array
             : '/assets/animations/Money.lottie',
         'show_document_image_column' => $showDocumentImageColumn ? 1 : 0,
         'allow_quick_spare_product' => (!$showDocumentImageColumn && $predefinedType !== 'truck') ? 1 : 0,
+        'default_terms_conditions' => $defaultTermsConditions,
     ];
 }
 

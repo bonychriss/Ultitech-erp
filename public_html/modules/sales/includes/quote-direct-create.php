@@ -55,6 +55,8 @@ function sales_process_direct_quote_create(array $input): array
         $hasExchangeRate = in_array('exchange_rate', $soCols, true);
         $hasDisplayCurrencies = in_array('display_currencies', $soCols, true);
         $hasCurrencyRates = in_array('currency_rates', $soCols, true);
+        $hasTermsConditions = in_array('terms_conditions', $soCols, true);
+        $hasNotes = in_array('notes', $soCols, true);
 
         $quoteCurrencyOptions = sales_invoice_currency_options();
         $displayCurrencies = [];
@@ -157,6 +159,14 @@ function sales_process_direct_quote_create(array $input): array
         if ($hasOrderType) {
             $orderFields[] = 'order_type';
             $orderValues[] = $orderType;
+        }
+        $termsText = trim((string) ($input['terms_conditions'] ?? $input['notes'] ?? ''));
+        if ($hasTermsConditions) {
+            $orderFields[] = 'terms_conditions';
+            $orderValues[] = $termsText !== '' ? $termsText : null;
+        } elseif ($hasNotes) {
+            $orderFields[] = 'notes';
+            $orderValues[] = $termsText !== '' ? $termsText : null;
         }
         $orderFields[] = 'created_by';
         $orderValues[] = !empty($input['created_by']) ? $input['created_by'] : ($_SESSION['user_id'] ?? null);

@@ -1,6 +1,6 @@
 <?php
 /**
- * Attendance Logs — Laravel + React entry.
+ * Attendance Logs ï¿½ Laravel + React entry.
  * URL: /employee/attendance-logs.php?module=attendance
  *      /{company}/employee/attendance-logs.php?module=attendance
  */

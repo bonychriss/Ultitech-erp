@@ -1,6 +1,6 @@
 <?php
 /**
- * Attendance Logs — Laravel + React entry (ultimate mirror).
+ * Attendance Logs ï¿½ Laravel + React entry (ultimate mirror).
  * Prefer entries/attendance.php; fall back to legacy root attendance.php when entries/ is absent.
  */
 declare(strict_types=1);

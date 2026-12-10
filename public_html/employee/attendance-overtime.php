@@ -1,6 +1,6 @@
 <?php
 /**
- * Attendance Overtime chart — Laravel + React entry.
+ * Attendance Overtime chart ï¿½ Laravel + React entry.
  * URL: /employee/attendance-overtime.php?module=attendance
  *      /{company}/employee/attendance-overtime.php?module=attendance
  */

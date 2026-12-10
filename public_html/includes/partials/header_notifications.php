@@ -40,6 +40,9 @@ try {
             aiAgentSurfaceNewOverdueAlert();
         }
     }
+    if (function_exists('stockSurfaceMissingProductImagesNotice')) {
+        stockSurfaceMissingProductImagesNotice();
+    }
     if (function_exists('reconcileStalePaymentVoucherActionNotificationsForUser')) {
         reconcileStalePaymentVoucherActionNotificationsForUser();
     }

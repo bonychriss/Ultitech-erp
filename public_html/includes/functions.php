@@ -18271,6 +18271,171 @@ function ensureNotificationsTable()
     }
 }
 
+/**
+ * Products desk URL used by the missing-images notification centre card.
+ */
+function stockMissingProductImagesNoticeLink(): string
+{
+    $link = '';
+    if (function_exists('stock_desk_url')) {
+        $link = (string) stock_desk_url('products');
+    } elseif (function_exists('company_url') && trim((string) ($_SESSION['company_slug'] ?? '')) !== '') {
+        $link = (string) company_url('stock/modules/products/index.php');
+    } elseif (function_exists('app_url')) {
+        $link = (string) app_url('/stock/modules/products/index.php');
+    } else {
+        $link = '/stock/modules/products/index.php';
+    }
+    $link = preg_replace('/#.*$/', '', $link) ?: $link;
+
+    return rtrim($link, '?&') . '#missing-product-images';
+}
+
+/**
+ * Count products with no main/gallery photo (same rule as the Products desk).
+ */
+function stockCountProductsMissingImages(?PDO $pdo = null): int
+{
+    $db = $pdo;
+    if (!($db instanceof PDO)) {
+        global $pdo;
+        $db = $pdo ?? null;
+    }
+    if (!($db instanceof PDO)) {
+        return 0;
+    }
+
+    $hasProductImages = false;
+    try {
+        $db->query('SELECT image_name FROM product_images LIMIT 1');
+        $hasProductImages = true;
+    } catch (Throwable $e) {
+        $hasProductImages = false;
+    }
+
+    $missWhere = $hasProductImages
+        ? "WHERE TRIM(IFNULL(p.main_image, '')) = ''
+             AND NOT EXISTS (
+                SELECT 1 FROM product_images pi
+                WHERE pi.product_id = p.id
+                  AND TRIM(IFNULL(pi.image_name, '')) <> ''
+             )"
+        : "WHERE TRIM(IFNULL(p.main_image, '')) = ''";
+
+    try {
+        return (int) ($db->query("SELECT COUNT(*) FROM products p {$missWhere}")->fetchColumn() ?: 0);
+    } catch (Throwable $e) {
+        return 0;
+    }
+}
+
+/**
+ * Upsert a notification-centre card for missing product photos.
+ */
+function stockWriteMissingProductImagesNotice(int $userId, int $count, string $link): void
+{
+    global $pdo;
+    if ($userId <= 0 || $count <= 0 || !($pdo instanceof PDO)) {
+        return;
+    }
+    if (function_exists('ensureNotificationsTable')) {
+        ensureNotificationsTable();
+    }
+
+    notificationsUiRequireLib();
+    if (function_exists('notificationsUiModuleAllowed')
+        && !notificationsUiModuleAllowed($userId, 'stock')) {
+        return;
+    }
+
+    $title = $count === 1 ? '1 product has no photo' : ($count . ' products have no photo');
+    $message = 'Open Products and upload images for items that are missing photos.';
+    $type = 'warning';
+
+    try {
+        $existing = $pdo->prepare(
+            "SELECT id FROM system_notifications
+             WHERE user_id = ? AND is_read = 0 AND link LIKE ?
+             ORDER BY id DESC LIMIT 1"
+        );
+        $existing->execute([$userId, '%#missing-product-images%']);
+        $existingId = (int) ($existing->fetchColumn() ?: 0);
+        if ($existingId > 0) {
+            $update = $pdo->prepare(
+                'UPDATE system_notifications
+                 SET title = ?, message = ?, link = ?, type = ?, created_at = NOW()
+                 WHERE id = ? AND user_id = ?'
+            );
+            $update->execute([$title, $message, $link, $type, $existingId, $userId]);
+            return;
+        }
+    } catch (Throwable $e) {
+        error_log('stockWriteMissingProductImagesNotice lookup: ' . $e->getMessage());
+    }
+
+    if (function_exists('createSystemNotification')) {
+        createSystemNotification($userId, $title, $message, $link, $type);
+    }
+}
+
+/**
+ * Once a day, put a missing-product-images card in the notification centre.
+ */
+function stockSurfaceMissingProductImagesNotice(): void
+{
+    if (!function_exists('isLoggedIn') || !isLoggedIn()) {
+        return;
+    }
+    $userId = (int) ($_SESSION['user_id'] ?? 0);
+    if ($userId <= 0) {
+        return;
+    }
+
+    $companyId = 0;
+    if (function_exists('currentCompanyId')) {
+        $companyId = (int) (currentCompanyId() ?? 0);
+    }
+    $flag = rtrim(sys_get_temp_dir(), '\\/') . DIRECTORY_SEPARATOR
+        . 'ultitech-missing-product-images-' . $companyId . '-' . $userId . '-' . date('Y-m-d') . '.flag';
+    $handle = @fopen($flag, 'x');
+    if ($handle === false) {
+        return;
+    }
+    fclose($handle);
+
+    try {
+        notificationsUiRequireLib();
+        if (function_exists('notificationsUiModuleAllowed')
+            && !notificationsUiModuleAllowed($userId, 'stock')) {
+            return;
+        }
+
+        $count = stockCountProductsMissingImages();
+        $link = stockMissingProductImagesNoticeLink();
+
+        if ($count <= 0) {
+            global $pdo;
+            if ($pdo instanceof PDO) {
+                try {
+                    $pdo->prepare(
+                        "UPDATE system_notifications
+                         SET is_read = 1
+                         WHERE user_id = ? AND is_read = 0 AND link LIKE ?"
+                    )->execute([$userId, '%#missing-product-images%']);
+                } catch (Throwable $e) {
+                    /* ignore */
+                }
+            }
+            return;
+        }
+
+        stockWriteMissingProductImagesNotice($userId, $count, $link);
+    } catch (Throwable $e) {
+        @unlink($flag);
+        error_log('stockSurfaceMissingProductImagesNotice: ' . $e->getMessage());
+    }
+}
+
 function createSystemNotification($userId, $title, $message, $link = null, $type = 'info', $imageUrl = null)
 {
     global $pdo;

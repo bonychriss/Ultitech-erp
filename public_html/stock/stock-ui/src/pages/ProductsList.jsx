@@ -13,7 +13,6 @@ import {
   HiOutlineDocumentDuplicate,
   HiOutlineTrash,
   HiOutlineTag,
-  HiOutlinePhoto,
   HiOutlineXMark,
   HiOutlineChevronLeft,
   HiOutlineChevronRight,
@@ -101,7 +100,6 @@ export default function ProductsList({ data }) {
     updated = 0,
     created = false,
     stats = {},
-    missingImages = null,
     featureCoach = null,
     urls = {},
     pagination = null,
@@ -123,13 +121,6 @@ export default function ProductsList({ data }) {
     totalPages: Math.max(1, Number(pagination?.total_pages ?? 1) || 1),
   };
 
-  const missingImagesCount = Number(
-    missingImages?.count ?? stats?.missing_images_count ?? 0
-  );
-  const missingImageSamples = Array.isArray(missingImages?.samples)
-    ? missingImages.samples
-    : [];
-
   const [search, setSearch] = useState(filterSearch || '');
   const [category, setCategory] = useState(filterCategory || '');
   const [itemType, setItemType] = useState(filterItemType || '');
@@ -146,13 +137,6 @@ export default function ProductsList({ data }) {
   const [activeSuggestion, setActiveSuggestion] = useState(-1);
   const [booting, setBooting] = useState(true);
   const [pageLoading, setPageLoading] = useState(false);
-  const [missingImagesDismissed, setMissingImagesDismissed] = useState(() => {
-    try {
-      return window.sessionStorage.getItem('ultitech_stock_missing_images_notice_v1') === '1';
-    } catch {
-      return false;
-    }
-  });
   const [cardMenuId, setCardMenuId] = useState(null);
   const [viewerImage, setViewerImage] = useState(null);
   const closeViewer = React.useCallback(() => setViewerImage(null), []);
@@ -561,15 +545,6 @@ export default function ProductsList({ data }) {
     !filterCategory &&
     !categorySearchCoachSeen(featureCoach?.id || 'category_search_v1');
 
-  const dismissMissingImagesNotice = () => {
-    setMissingImagesDismissed(true);
-    try {
-      window.sessionStorage.setItem('ultitech_stock_missing_images_notice_v1', '1');
-    } catch {
-      /* ignore */
-    }
-  };
-
   const coachEnabled =
     Boolean(featureCoach?.sample) &&
     !filterCategory &&
@@ -899,57 +874,6 @@ export default function ProductsList({ data }) {
             <button type="button" className="prod-desk-btn prod-desk-btn-secondary" onClick={() => setDupDismissed(true)}>
               Dismiss
             </button>
-          </div>
-        </div>
-      )}
-
-      {missingImagesCount > 0 && !missingImagesDismissed && (
-        <div className="prod-desk-alert prod-desk-alert--images" role="status">
-          <div className="prod-desk-alert-images-main">
-            <div className="prod-desk-alert-images-icon" aria-hidden="true">
-              <HiOutlinePhoto size={18} />
-            </div>
-            <div>
-              <div className="prod-desk-alert-title">Add product images</div>
-              <div className="prod-desk-alert-sub">
-                {missingImagesCount === 1
-                  ? '1 product has no photo. Open it and upload an image.'
-                  : `${missingImagesCount} products have no photo. Open one below and upload an image.`}
-              </div>
-              {missingImageSamples.length > 0 ? (
-                <div className="prod-desk-alert-images-samples">
-                  {missingImageSamples.slice(0, 3).map((item) => (
-                    <a key={item.id} href={editUrl(item.id)} className="prod-desk-alert-images-chip">
-                      {item.name || item.product_code || `Product #${item.id}`}
-                    </a>
-                  ))}
-                  {missingImagesCount > Math.min(3, missingImageSamples.length) ? (
-                    <span className="prod-desk-alert-images-more">
-                      +{missingImagesCount - Math.min(3, missingImageSamples.length)} more
-                    </span>
-                  ) : null}
-                </div>
-              ) : null}
-            </div>
-          </div>
-          <div className="prod-desk-alert-images-actions">
-            <button
-              type="button"
-              className="prod-desk-btn prod-desk-btn-secondary"
-              onClick={dismissMissingImagesNotice}
-            >
-              Dismiss
-            </button>
-            <a
-              href={
-                missingImageSamples[0]?.id
-                  ? editUrl(missingImageSamples[0].id)
-                  : addUrl
-              }
-              className="prod-desk-btn prod-desk-btn-primary"
-            >
-              Add images
-            </a>
           </div>
         </div>
       )}

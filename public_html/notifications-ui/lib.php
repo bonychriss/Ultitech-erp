@@ -165,7 +165,7 @@ function notificationsUiDetectModule(array $n): string
         || preg_match('/\b(invoice|quotation|sales order|customer)\b/', $blob)) {
         return 'sales';
     }
-    if (preg_match('/store-management|purchase.?order|\bpo\b|\/stock\/|module=stocks?|modules\/stock|shipment|warehouse|replenish/', $blob)
+    if (preg_match('/store-management|purchase.?order|\bpo\b|\/stock\/|module=stocks?|modules\/stock|shipment|warehouse|replenish|missing-product-images|product.?images|products have no photo|product has no photo/', $blob)
         || preg_match('/\b(purchase order|stock|shipment|warehouse|procurement)\b/', $blob)) {
         return 'stock';
     }
@@ -1065,6 +1065,9 @@ function notificationsUiBuildPayload(string $page = 'list'): array
             if (function_exists('aiAgentSurfaceNewOverdueAlert')) {
                 aiAgentSurfaceNewOverdueAlert();
             }
+        }
+        if (function_exists('stockSurfaceMissingProductImagesNotice')) {
+            stockSurfaceMissingProductImagesNotice();
         }
         notificationsUiEnsureSalesTargetNotice();
         $allItems = function_exists('getNotificationCentreFeedPaged')

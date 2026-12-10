@@ -162,6 +162,7 @@ export default function ProductsList({ data }) {
   );
   const filterWrapRef = useRef(null);
   const searchWrapRef = useRef(null);
+  const searchInputRef = useRef(null);
   const categoryWrapRef = useRef(null);
   const categoryInputRef = useRef(null);
   const searchAbortRef = useRef(null);
@@ -256,6 +257,34 @@ export default function ProductsList({ data }) {
   }, [filtersOpen]);
 
   useEffect(() => {
+    if (!categoryOpen) return undefined;
+    const onDown = (e) => {
+      if (!categoryWrapRef.current?.contains(e.target)) {
+        setCategoryOpen(false);
+        setCategoryQuery('');
+      }
+    };
+    const onKey = (e) => {
+      if (e.key === 'Escape') {
+        setCategoryOpen(false);
+        setCategoryQuery('');
+      }
+    };
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [categoryOpen]);
+
+  useEffect(() => {
+    if (categoryOpen && categoryInputRef.current) {
+      categoryInputRef.current.focus();
+    }
+  }, [categoryOpen]);
+
+  useEffect(() => {
     const onDown = (e) => {
       if (!searchWrapRef.current?.contains(e.target)) {
         setSuggestionsOpen(false);
@@ -287,7 +316,11 @@ export default function ProductsList({ data }) {
       searchAbortRef.current = controller;
       setSuggestionsLoading(true);
       try {
-        const res = await fetch(`${api}?q=${encodeURIComponent(q)}&limit=12`, {
+        const params = new URLSearchParams();
+        params.set('q', q);
+        params.set('limit', '12');
+        if (category) params.set('category', String(category));
+        const res = await fetch(`${api}?${params.toString()}`, {
           credentials: 'same-origin',
           signal: controller.signal,
           headers: { Accept: 'application/json' },
@@ -297,11 +330,15 @@ export default function ProductsList({ data }) {
         const rows = Array.isArray(json?.data) ? json.data : [];
         setSuggestions(rows);
         setSuggestionsOpen(true);
-        setActiveSuggestion(rows.length ? 0 : -1);
+        // Keep -1 so Enter submits an in-category list search instead of opening the first hit.
+        setActiveSuggestion(-1);
       } catch (err) {
         if (err?.name === 'AbortError') return;
         const local = products
-          .filter((p) => productMatchesQuery(q, p))
+          .filter((p) => {
+            if (category && String(p.category_id ?? '') !== String(category)) return false;
+            return productMatchesQuery(q, p);
+          })
           .map((p) => ({
             id: p.id,
             name: p.name,
@@ -315,7 +352,7 @@ export default function ProductsList({ data }) {
           .slice(0, 12);
         setSuggestions(local);
         setSuggestionsOpen(true);
-        setActiveSuggestion(local.length ? 0 : -1);
+        setActiveSuggestion(-1);
       } finally {
         setSuggestionsLoading(false);
       }
@@ -324,7 +361,7 @@ export default function ProductsList({ data }) {
     return () => {
       window.clearTimeout(timer);
     };
-  }, [search, searchApiUrl, baseUrl, products]);
+  }, [search, searchApiUrl, baseUrl, products, category]);
 
   const brandOptions = useMemo(() => {
     if (brands.length > 0) {
@@ -337,6 +374,34 @@ export default function ProductsList({ data }) {
     });
     return Array.from(set).sort((a, b) => a.localeCompare(b));
   }, [brands, products]);
+
+  const selectedCategoryName = useMemo(() => {
+    if (!category) return '';
+    const hit = categories.find((c) => String(c.id) === String(category));
+    return hit ? String(hit.name || '') : '';
+  }, [categories, category]);
+
+  const searchPlaceholder = selectedCategoryName
+    ? `Search in ${selectedCategoryName}…`
+    : 'Search products by name or code…';
+
+  const searchAriaLabel = selectedCategoryName
+    ? `Search products in ${selectedCategoryName}`
+    : 'Search products';
+
+  const filteredCategories = useMemo(() => {
+    const q = categoryQuery.trim().toLowerCase();
+    if (!q) return categories;
+    return categories.filter((c) => String(c.name || '').toLowerCase().includes(q));
+  }, [categories, categoryQuery]);
+
+  useEffect(() => {
+    if (!filterCategory || booting || pageLoading) return undefined;
+    const timer = window.setTimeout(() => {
+      searchInputRef.current?.focus();
+    }, 320);
+    return () => window.clearTimeout(timer);
+  }, [filterCategory, booting, pageLoading]);
 
   const filtersActive = hasActiveFilters({
     category,
@@ -418,56 +483,71 @@ export default function ProductsList({ data }) {
   };
 
   const onSearchKeyDown = (e) => {
+    if (e.key === 'Escape') {
+      setSuggestionsOpen(false);
+      setActiveSuggestion(-1);
+      return;
+    }
     if (!suggestionsOpen || suggestions.length === 0) {
-      if (e.key === 'Escape') setSuggestionsOpen(false);
       return;
     }
     if (e.key === 'ArrowDown') {
       e.preventDefault();
-      setActiveSuggestion((i) => (i + 1) % suggestions.length);
+      setActiveSuggestion((i) => (i < 0 ? 0 : (i + 1) % suggestions.length));
     } else if (e.key === 'ArrowUp') {
       e.preventDefault();
       setActiveSuggestion((i) => (i <= 0 ? suggestions.length - 1 : i - 1));
     } else if (e.key === 'Enter' && activeSuggestion >= 0 && suggestions[activeSuggestion]) {
+      // Only open a suggestion when the user highlighted one with arrow keys.
+      // Plain Enter submits the form and keeps the current category filter.
       e.preventDefault();
       openSuggestion(suggestions[activeSuggestion]);
-    } else if (e.key === 'Escape') {
-      setSuggestionsOpen(false);
-      setActiveSuggestion(-1);
     }
   };
 
   const navigateWithSkeleton = (url) => {
     setPageLoading(true);
     setSuggestionsOpen(false);
+    setCategoryOpen(false);
     window.location.href = url;
+  };
+
+  const buildFilterParams = (overrides = {}) => {
+    const next = {
+      search: search.trim(),
+      category,
+      itemType,
+      supplier,
+      brand,
+      ...overrides,
+    };
+    const params = new URLSearchParams();
+    if (isFilteringDuplicates) params.set('show_duplicates', '1');
+    if (next.search) params.set('search', next.search);
+    if (next.category) params.set('category', String(next.category));
+    if (hasItemType && next.itemType) params.set('item_type', next.itemType);
+    if (next.supplier) params.set('supplier', next.supplier);
+    if (next.brand) params.set('brand', next.brand);
+    return params;
   };
 
   const submitSearch = (e) => {
     e.preventDefault();
     setSuggestionsOpen(false);
-    const params = new URLSearchParams();
-    if (isFilteringDuplicates) params.set('show_duplicates', '1');
-    if (search.trim()) params.set('search', search.trim());
-    if (category) params.set('category', category);
-    if (hasItemType && itemType) params.set('item_type', itemType);
-    if (supplier) params.set('supplier', supplier);
-    if (brand) params.set('brand', brand);
-    const qs = params.toString();
-    navigateWithSkeleton(listUrlWithQuery(qs));
+    navigateWithSkeleton(listUrlWithQuery(buildFilterParams().toString()));
   };
 
   const applyFilters = () => {
     setFiltersOpen(false);
-    const params = new URLSearchParams();
-    if (isFilteringDuplicates) params.set('show_duplicates', '1');
-    if (search.trim()) params.set('search', search.trim());
-    if (category) params.set('category', category);
-    if (hasItemType && itemType) params.set('item_type', itemType);
-    if (supplier) params.set('supplier', supplier);
-    if (brand) params.set('brand', brand);
-    const qs = params.toString();
-    navigateWithSkeleton(listUrlWithQuery(qs));
+    navigateWithSkeleton(listUrlWithQuery(buildFilterParams().toString()));
+  };
+
+  const applyCategoryFilter = (nextCategoryId) => {
+    const value = nextCategoryId == null || nextCategoryId === '' ? '' : String(nextCategoryId);
+    setCategory(value);
+    setCategoryOpen(false);
+    setCategoryQuery('');
+    navigateWithSkeleton(listUrlWithQuery(buildFilterParams({ category: value }).toString()));
   };
 
   const clearFilters = () => {
@@ -483,93 +563,197 @@ export default function ProductsList({ data }) {
   return (
     <div className="prod-desk-page">
       <div className="prod-desk-page-header">
-        <form className="prod-desk-page-header-search" onSubmit={submitSearch} ref={searchWrapRef} autoComplete="off">
-          <div className={`prod-desk-search-field${suggestionsOpen ? ' has-suggestions' : ''}`}>
-            <HiOutlineMagnifyingGlass className="prod-desk-search-icon" aria-hidden="true" />
-            <input
-              type="search"
-              className="prod-desk-search-input"
-              placeholder="Search products by name or code…"
-              value={search}
-              onChange={(e) => {
-                setSearch(e.target.value);
-                setSuggestionsOpen(true);
-              }}
-              onFocus={() => {
-                if (search.trim().length >= 1 && suggestions.length > 0) {
+        <div className="prod-desk-page-header-search">
+          <form className="prod-desk-search-form" onSubmit={submitSearch} ref={searchWrapRef} autoComplete="off">
+            <div
+              className={`prod-desk-search-field${suggestionsOpen ? ' has-suggestions' : ''}${
+                selectedCategoryName ? ' is-scoped' : ''
+              }`}
+            >
+              <HiOutlineMagnifyingGlass className="prod-desk-search-icon" aria-hidden="true" />
+              <input
+                ref={searchInputRef}
+                type="search"
+                className="prod-desk-search-input"
+                placeholder={searchPlaceholder}
+                value={search}
+                onChange={(e) => {
+                  setSearch(e.target.value);
                   setSuggestionsOpen(true);
-                }
-              }}
-              onKeyDown={onSearchKeyDown}
-              aria-label="Search products"
-              aria-autocomplete="list"
-              aria-expanded={suggestionsOpen}
-              aria-controls="prod-desk-search-suggestions"
-            />
-            {suggestionsOpen && search.trim().length >= 1 && (
-              <div
-                id="prod-desk-search-suggestions"
-                className="prod-desk-suggestions"
-                role="listbox"
-                aria-label="Product suggestions"
-              >
-                {suggestionsLoading && suggestions.length === 0 && (
-                  <div className="prod-desk-suggestion-skeleton" aria-hidden="true">
-                    {[0, 1, 2, 3].map((i) => (
-                      <div key={i} className="prod-desk-suggestion-skeleton-row">
-                        <span className="prod-desk-bone prod-desk-bone--thumb" />
-                        <span className="prod-desk-skeleton-kpi-text" style={{ flex: 1 }}>
-                          <span className="prod-desk-bone prod-desk-bone--name" />
-                          <span className="prod-desk-bone prod-desk-bone--code" />
+                }}
+                onFocus={() => {
+                  if (search.trim().length >= 1 && suggestions.length > 0) {
+                    setSuggestionsOpen(true);
+                  }
+                }}
+                onKeyDown={onSearchKeyDown}
+                aria-label={searchAriaLabel}
+                aria-autocomplete="list"
+                aria-expanded={suggestionsOpen}
+                aria-controls="prod-desk-search-suggestions"
+              />
+              {suggestionsOpen && search.trim().length >= 1 && (
+                <div
+                  id="prod-desk-search-suggestions"
+                  className="prod-desk-suggestions"
+                  role="listbox"
+                  aria-label={
+                    selectedCategoryName
+                      ? `Product suggestions in ${selectedCategoryName}`
+                      : 'Product suggestions'
+                  }
+                >
+                  {suggestionsLoading && suggestions.length === 0 && (
+                    <div className="prod-desk-suggestion-skeleton" aria-hidden="true">
+                      {[0, 1, 2, 3].map((i) => (
+                        <div key={i} className="prod-desk-suggestion-skeleton-row">
+                          <span className="prod-desk-bone prod-desk-bone--thumb" />
+                          <span className="prod-desk-skeleton-kpi-text" style={{ flex: 1 }}>
+                            <span className="prod-desk-bone prod-desk-bone--name" />
+                            <span className="prod-desk-bone prod-desk-bone--code" />
+                          </span>
+                          <span className="prod-desk-bone prod-desk-bone--cell" style={{ width: '3.5rem' }} />
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  {!suggestionsLoading && suggestions.length === 0 && (
+                    <div className="prod-desk-suggestion-empty">
+                      {selectedCategoryName
+                        ? `No products found in ${selectedCategoryName}`
+                        : 'No products found'}
+                    </div>
+                  )}
+                  {suggestions.map((item, index) => {
+                    const img = item.image_url || '';
+                    const isActive = index === activeSuggestion;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        role="option"
+                        aria-selected={isActive}
+                        className={`prod-desk-suggestion${isActive ? ' is-active' : ''}`}
+                        onMouseEnter={() => setActiveSuggestion(index)}
+                        onClick={() => openSuggestion(item)}
+                      >
+                        <ProductThumb
+                          src={img}
+                          className="prod-desk-suggestion-thumb"
+                          size={14}
+                        />
+                        <span className="prod-desk-suggestion-meta">
+                          <span className="prod-desk-suggestion-name">{item.name}</span>
+                          <span className="prod-desk-suggestion-code">
+                            {item.product_code ? `CODE: ${item.product_code}` : 'No code'}
+                          </span>
                         </span>
-                        <span className="prod-desk-bone prod-desk-bone--cell" style={{ width: '3.5rem' }} />
-                      </div>
-                    ))}
-                  </div>
-                )}
-                {!suggestionsLoading && suggestions.length === 0 && (
-                  <div className="prod-desk-suggestion-empty">No products found</div>
-                )}
-                {suggestions.map((item, index) => {
-                  const img = item.image_url || '';
-                  const isActive = index === activeSuggestion;
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      role="option"
-                      aria-selected={isActive}
-                      className={`prod-desk-suggestion${isActive ? ' is-active' : ''}`}
-                      onMouseEnter={() => setActiveSuggestion(index)}
-                      onClick={() => openSuggestion(item)}
-                    >
-                      <ProductThumb
-                        src={img}
-                        className="prod-desk-suggestion-thumb"
-                        size={14}
-                      />
-                      <span className="prod-desk-suggestion-meta">
-                        <span className="prod-desk-suggestion-name">{item.name}</span>
-                        <span className="prod-desk-suggestion-code">
-                          {item.product_code ? `CODE: ${item.product_code}` : 'No code'}
+                        <span className="prod-desk-suggestion-price">
+                          {formatMoney(item.unit_price)}{' '}
+                          <span>{item.currency || 'USD'}</span>
                         </span>
-                      </span>
-                      <span className="prod-desk-suggestion-price">
-                        {formatMoney(item.unit_price)}{' '}
-                        <span>{item.currency || 'USD'}</span>
-                      </span>
+                      </button>
+                    );
+                  })}
+                  {suggestions.length > 0 && (
+                    <button type="submit" className="prod-desk-suggestion-footer">
+                      {selectedCategoryName
+                        ? `Show all in ${selectedCategoryName} for “${search.trim()}”`
+                        : `Show all results for “${search.trim()}”`}
                     </button>
-                  );
-                })}
-                {suggestions.length > 0 && (
-                  <button type="submit" className="prod-desk-suggestion-footer">
-                    Show all results for “{search.trim()}”
+                  )}
+                </div>
+              )}
+            </div>
+          </form>
+
+          <div className="prod-desk-category-wrap" ref={categoryWrapRef}>
+            <button
+              type="button"
+              className={`prod-desk-category-btn${category ? ' is-active' : ''}${categoryOpen ? ' is-open' : ''}`}
+              onClick={() => {
+                setFiltersOpen(false);
+                setCategoryOpen((v) => !v);
+              }}
+              aria-expanded={categoryOpen}
+              aria-haspopup="listbox"
+              title="Search by category"
+            >
+              <HiOutlineTag size={16} aria-hidden="true" />
+              <span className="prod-desk-category-btn-label">
+                {selectedCategoryName || 'All categories'}
+              </span>
+              {category ? (
+                <span
+                  className="prod-desk-category-clear"
+                  role="button"
+                  tabIndex={0}
+                  aria-label="Clear category filter"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    applyCategoryFilter('');
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      applyCategoryFilter('');
+                    }
+                  }}
+                >
+                  <HiOutlineXMark size={14} aria-hidden="true" />
+                </span>
+              ) : null}
+            </button>
+            {categoryOpen && (
+              <div className="prod-desk-category-panel" role="dialog" aria-label="Search by category">
+                <label className="prod-desk-category-search" htmlFor="prod-category-search">
+                  <HiOutlineMagnifyingGlass size={15} aria-hidden="true" />
+                  <input
+                    id="prod-category-search"
+                    ref={categoryInputRef}
+                    type="search"
+                    value={categoryQuery}
+                    onChange={(e) => setCategoryQuery(e.target.value)}
+                    placeholder="Search categories…"
+                    autoComplete="off"
+                  />
+                </label>
+                <div className="prod-desk-category-list" role="listbox" aria-label="Categories">
+                  <button
+                    type="button"
+                    role="option"
+                    aria-selected={!category}
+                    className={`prod-desk-category-option${!category ? ' is-selected' : ''}`}
+                    onClick={() => applyCategoryFilter('')}
+                  >
+                    All categories
                   </button>
-                )}
+                  {filteredCategories.length === 0 ? (
+                    <div className="prod-desk-category-empty">No categories match</div>
+                  ) : (
+                    filteredCategories.map((c) => {
+                      const selected = String(c.id) === String(category);
+                      return (
+                        <button
+                          key={c.id}
+                          type="button"
+                          role="option"
+                          aria-selected={selected}
+                          className={`prod-desk-category-option${selected ? ' is-selected' : ''}`}
+                          onClick={() => applyCategoryFilter(c.id)}
+                        >
+                          {c.name}
+                        </button>
+                      );
+                    })
+                  )}
+                </div>
               </div>
             )}
           </div>
-        </form>
+        </div>
 
         <div className="prod-desk-page-header-actions">
           <div className="prod-desk-filter-wrap" ref={filterWrapRef}>
@@ -763,7 +947,15 @@ export default function ProductsList({ data }) {
 
       <section className="prod-desk-results">
         <div className="prod-desk-results-head">
-          <h2 className="prod-desk-results-title">All Products</h2>
+          <h2 className="prod-desk-results-title">
+            {selectedCategoryName
+              ? filterSearch
+                ? `${selectedCategoryName} · “${filterSearch}”`
+                : selectedCategoryName
+              : filterSearch
+                ? `Results for “${filterSearch}”`
+                : 'All Products'}
+          </h2>
           <span className="prod-desk-results-count">
             {pageInfo.total > 0
               ? `Showing ${(pageInfo.page - 1) * pageInfo.perPage + 1}–${Math.min(pageInfo.page * pageInfo.perPage, pageInfo.total)} of ${pageInfo.total}`
@@ -774,8 +966,14 @@ export default function ProductsList({ data }) {
         {products.length === 0 ? (
           <div className="prod-desk-empty">
             <HiOutlineInbox size={28} style={{ color: '#94a3b8' }} aria-hidden="true" />
-            <p className="prod-desk-empty-title">No products found</p>
-            <p className="prod-desk-empty-sub">Try adjusting your search or filters.</p>
+            <p className="prod-desk-empty-title">
+              {selectedCategoryName ? `No products in ${selectedCategoryName}` : 'No products found'}
+            </p>
+            <p className="prod-desk-empty-sub">
+              {selectedCategoryName
+                ? 'Try another product name/code, or clear the category filter.'
+                : 'Try adjusting your search or filters.'}
+            </p>
           </div>
         ) : (
           <div className="prod-desk-table-wrap">

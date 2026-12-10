@@ -15,4 +15,4 @@ if (!isset($_GET['module']) || (string) $_GET['module'] === '') {
 }
 $_GET['desk'] = 'order_details';
 
-require dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . 'deliveries.php';
+require dirname(__DIR__) . DIRECTORY_SEPARATOR . 'deliveries.php';

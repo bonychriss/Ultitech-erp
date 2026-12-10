@@ -3,7 +3,7 @@
  * Attendance desk — Laravel + React entry.
  * URL: /{company_slug}/attendance/?module=attendance
  *
- * Canonical logic lives in /attendance.php (erp-laravel Domains/Attendance).
+ * Canonical logic lives in /entries/attendance.php (erp-laravel Domains/Attendance).
  */
 declare(strict_types=1);
 

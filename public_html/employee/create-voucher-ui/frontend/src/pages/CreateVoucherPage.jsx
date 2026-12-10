@@ -960,27 +960,30 @@ export default function CreateVoucherPage() {
                     </div>
                   </div>
                 </div>
-              <div className="cv-row cv-row--top">
-                <label className="cv-label">Customer Invoice</label>
-                <div className={`cv-field${invoiceUsedMsg ? ' is-invalid' : ''}`}>
-                  <input
-                    type="text"
-                    name="customer_invoice_no"
-                    className={`cv-input${invoiceUsedMsg ? ' is-invalid' : customerInvoiceNo.trim() ? ' is-valid' : ''}`}
-                    value={customerInvoiceNo}
-                    onChange={(e) => {
-                      setCustomerInvoiceNo(e.target.value)
-                      if (invoiceUsedMsg) setInvoiceUsedMsg('')
-                    }}
-                    onBlur={() => { checkCustomerInvoice(customerInvoiceNo) }}
-                    placeholder="Type the invoice number from the document"
-                    autoComplete="off"
-                    disabled={fieldsLocked}
-                  />
-                  <p className="cv-attach-hint">Insert the customer invoice number so the same invoice cannot be paid twice.</p>
-                  {invoiceUsedMsg ? <p className="cv-err">{invoiceUsedMsg}</p> : null}
+              {/* TODO: Reintroduce this field for new vouchers if requested. */}
+              {IS_EDIT && (
+                <div className="cv-row cv-row--top">
+                  <label className="cv-label">Customer Invoice</label>
+                  <div className={`cv-field${invoiceUsedMsg ? ' is-invalid' : ''}`}>
+                    <input
+                      type="text"
+                      name="customer_invoice_no"
+                      className={`cv-input${invoiceUsedMsg ? ' is-invalid' : customerInvoiceNo.trim() ? ' is-valid' : ''}`}
+                      value={customerInvoiceNo}
+                      onChange={(e) => {
+                        setCustomerInvoiceNo(e.target.value)
+                        if (invoiceUsedMsg) setInvoiceUsedMsg('')
+                      }}
+                      onBlur={() => { checkCustomerInvoice(customerInvoiceNo) }}
+                      placeholder="Type the invoice number from the document"
+                      autoComplete="off"
+                      disabled={fieldsLocked}
+                    />
+                    <p className="cv-attach-hint">Insert the customer invoice number so the same invoice cannot be paid twice.</p>
+                    {invoiceUsedMsg ? <p className="cv-err">{invoiceUsedMsg}</p> : null}
+                  </div>
                 </div>
-              </div>
+              )}
             </div>
           </section>
 

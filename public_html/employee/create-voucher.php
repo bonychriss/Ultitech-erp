@@ -637,24 +637,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
         }
         $voucherDueDate = trim((string) ($_POST['due_date'] ?? ''));
-        if ($voucherDueDate !== '' && function_exists('validOutstandingDueDate') && !validOutstandingDueDate($voucherDueDate)) {
+        if ($creditAmount > 0 && $voucherDueDate !== '' && function_exists('validOutstandingDueDate') && !validOutstandingDueDate($voucherDueDate)) {
             throw new Exception('Please enter a valid due date.');
         }
         if (!$isDraft && $creditAmount > 0 && $voucherDueDate === '') {
             throw new Exception('Please enter a due date for the credit payment.');
         }
-        // Stock purchase: To date is required and stored as due_date for overdue tracking.
-        if (!$isDraft && $voucher_purpose === 'stock_purchase' && $voucherDueDate === '') {
-            throw new Exception('Please choose the To date (due date) for Stock Purchase vouchers.');
-        }
         if (
             !$isDraft
-            && $voucher_purpose === 'stock_purchase'
+            && $creditAmount > 0
             && $voucherDueDate !== ''
             && $date_created !== ''
             && $voucherDueDate < $date_created
         ) {
-            throw new Exception('To date must be on or after the From date.');
+            throw new Exception('Due date must be on or after the voucher date.');
         }
         if (function_exists('ensurePaymentVoucherDueDateColumn')) {
             ensurePaymentVoucherDueDateColumn($pdo);
@@ -707,10 +703,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $is_restricted
         ];
         $insertCols[] = 'due_date';
-        // Stock purchase always stores To date as due_date; credit lines also require it.
-        $insertVals[] = ($voucherDueDate !== '' && ($voucher_purpose === 'stock_purchase' || $creditAmount > 0))
-            ? $voucherDueDate
-            : null;
+        // Due dates apply only to vouchers that include a credit payment.
+        $insertVals[] = ($voucherDueDate !== '' && $creditAmount > 0) ? $voucherDueDate : null;
 
         if (in_array('checked_by', $pvCols, true)) {
             $insertCols[] = 'checked_by';

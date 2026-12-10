@@ -22,6 +22,7 @@ import {
 import ProductsDeskSkeleton from './ProductsDeskSkeleton';
 import ProductThumb from './ProductThumb';
 import ImageViewer from './ImageViewer';
+import CategorySearchCoach, { categorySearchCoachSeen } from './CategorySearchCoach';
 import './products-desk.css';
 
 function typeLabel(type) {
@@ -101,6 +102,7 @@ export default function ProductsList({ data }) {
     created = false,
     stats = {},
     missingImages = null,
+    featureCoach = null,
     urls = {},
     pagination = null,
   } = data;
@@ -144,7 +146,13 @@ export default function ProductsList({ data }) {
   const [activeSuggestion, setActiveSuggestion] = useState(-1);
   const [booting, setBooting] = useState(true);
   const [pageLoading, setPageLoading] = useState(false);
-  const [missingImagesOpen, setMissingImagesOpen] = useState(false);
+  const [missingImagesDismissed, setMissingImagesDismissed] = useState(() => {
+    try {
+      return window.sessionStorage.getItem('ultitech_stock_missing_images_notice_v1') === '1';
+    } catch {
+      return false;
+    }
+  });
   const [cardMenuId, setCardMenuId] = useState(null);
   const [viewerImage, setViewerImage] = useState(null);
   const closeViewer = React.useCallback(() => setViewerImage(null), []);
@@ -208,30 +216,6 @@ export default function ProductsList({ data }) {
     const timer = window.setTimeout(() => setBooting(false), 280);
     return () => window.clearTimeout(timer);
   }, []);
-
-  // Show on every page visit while products are missing photos.
-  useEffect(() => {
-    if (missingImagesCount < 1) {
-      setMissingImagesOpen(false);
-      return undefined;
-    }
-    const timer = window.setTimeout(() => setMissingImagesOpen(true), 450);
-    return () => window.clearTimeout(timer);
-  }, [missingImagesCount]);
-
-  useEffect(() => {
-    if (!missingImagesOpen) return undefined;
-    const onKey = (e) => {
-      if (e.key === 'Escape') setMissingImagesOpen(false);
-    };
-    document.addEventListener('keydown', onKey);
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => {
-      document.removeEventListener('keydown', onKey);
-      document.body.style.overflow = prev;
-    };
-  }, [missingImagesOpen]);
 
   useEffect(() => {
     if (glowIds.length === 0) return undefined;
@@ -556,6 +540,43 @@ export default function ProductsList({ data }) {
     );
   };
 
+  const tryCoachSample = (sample) => {
+    if (!sample?.category_id) return;
+    const searchTerm = String(sample.product_code || sample.product_name || '').trim();
+    navigateWithSkeleton(
+      listUrlWithQuery(
+        buildFilterParams({
+          category: String(sample.category_id),
+          search: searchTerm,
+          itemType: '',
+          supplier: '',
+          brand: '',
+        }).toString()
+      )
+    );
+  };
+
+  const showCategoryNewBadge =
+    Boolean(featureCoach?.sample) &&
+    !filterCategory &&
+    !categorySearchCoachSeen(featureCoach?.id || 'category_search_v1');
+
+  const dismissMissingImagesNotice = () => {
+    setMissingImagesDismissed(true);
+    try {
+      window.sessionStorage.setItem('ultitech_stock_missing_images_notice_v1', '1');
+    } catch {
+      /* ignore */
+    }
+  };
+
+  const coachEnabled =
+    Boolean(featureCoach?.sample) &&
+    !filterCategory &&
+    !filterSearch &&
+    !booting &&
+    !pageLoading;
+
   if (booting || pageLoading) {
     return <ProductsDeskSkeleton rows={8} />;
   }
@@ -670,7 +691,9 @@ export default function ProductsList({ data }) {
           <div className="prod-desk-category-wrap" ref={categoryWrapRef}>
             <button
               type="button"
-              className={`prod-desk-category-btn${category ? ' is-active' : ''}${categoryOpen ? ' is-open' : ''}`}
+              className={`prod-desk-category-btn${category ? ' is-active' : ''}${categoryOpen ? ' is-open' : ''}${
+                showCategoryNewBadge ? ' has-new' : ''
+              }`}
               onClick={() => {
                 setFiltersOpen(false);
                 setCategoryOpen((v) => !v);
@@ -683,6 +706,11 @@ export default function ProductsList({ data }) {
               <span className="prod-desk-category-btn-label">
                 {selectedCategoryName || 'All categories'}
               </span>
+              {showCategoryNewBadge ? (
+                <span className="prod-desk-category-new" aria-hidden="true">
+                  New
+                </span>
+              ) : null}
               {category ? (
                 <span
                   className="prod-desk-category-clear"
@@ -871,6 +899,57 @@ export default function ProductsList({ data }) {
             <button type="button" className="prod-desk-btn prod-desk-btn-secondary" onClick={() => setDupDismissed(true)}>
               Dismiss
             </button>
+          </div>
+        </div>
+      )}
+
+      {missingImagesCount > 0 && !missingImagesDismissed && (
+        <div className="prod-desk-alert prod-desk-alert--images" role="status">
+          <div className="prod-desk-alert-images-main">
+            <div className="prod-desk-alert-images-icon" aria-hidden="true">
+              <HiOutlinePhoto size={18} />
+            </div>
+            <div>
+              <div className="prod-desk-alert-title">Add product images</div>
+              <div className="prod-desk-alert-sub">
+                {missingImagesCount === 1
+                  ? '1 product has no photo. Open it and upload an image.'
+                  : `${missingImagesCount} products have no photo. Open one below and upload an image.`}
+              </div>
+              {missingImageSamples.length > 0 ? (
+                <div className="prod-desk-alert-images-samples">
+                  {missingImageSamples.slice(0, 3).map((item) => (
+                    <a key={item.id} href={editUrl(item.id)} className="prod-desk-alert-images-chip">
+                      {item.name || item.product_code || `Product #${item.id}`}
+                    </a>
+                  ))}
+                  {missingImagesCount > Math.min(3, missingImageSamples.length) ? (
+                    <span className="prod-desk-alert-images-more">
+                      +{missingImagesCount - Math.min(3, missingImageSamples.length)} more
+                    </span>
+                  ) : null}
+                </div>
+              ) : null}
+            </div>
+          </div>
+          <div className="prod-desk-alert-images-actions">
+            <button
+              type="button"
+              className="prod-desk-btn prod-desk-btn-secondary"
+              onClick={dismissMissingImagesNotice}
+            >
+              Dismiss
+            </button>
+            <a
+              href={
+                missingImageSamples[0]?.id
+                  ? editUrl(missingImageSamples[0].id)
+                  : addUrl
+              }
+              className="prod-desk-btn prod-desk-btn-primary"
+            >
+              Add images
+            </a>
           </div>
         </div>
       )}
@@ -1286,81 +1365,13 @@ export default function ProductsList({ data }) {
 
       <ImageViewer image={viewerImage} onClose={closeViewer} />
 
-      {missingImagesOpen && missingImagesCount > 0 ? (
-        <div
-          className="prod-desk-modal-backdrop"
-          role="presentation"
-          onClick={() => setMissingImagesOpen(false)}
-        >
-          <div
-            className="prod-desk-modal"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="prod-desk-missing-images-title"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <button
-              type="button"
-              className="prod-desk-modal-close"
-              onClick={() => setMissingImagesOpen(false)}
-              aria-label="Close"
-            >
-              <HiOutlineXMark size={18} />
-            </button>
-            <div className="prod-desk-modal-icon" aria-hidden="true">
-              <HiOutlinePhoto size={28} />
-            </div>
-            <h2 id="prod-desk-missing-images-title" className="prod-desk-modal-title">
-              Add product images
-            </h2>
-            <p className="prod-desk-modal-text">
-              {missingImagesCount === 1
-                ? '1 product currently has no photo on this list. Open it and upload an image.'
-                : `${missingImagesCount} products currently have no photo on this list. Open any product below and upload an image.`}
-            </p>
-            {missingImageSamples.length > 0 ? (
-              <ul className="prod-desk-modal-list">
-                {missingImageSamples.map((item) => (
-                  <li key={item.id}>
-                    <a href={editUrl(item.id)}>
-                      <span className="prod-desk-modal-list-name">{item.name || 'Untitled'}</span>
-                      {item.product_code ? (
-                        <span className="prod-desk-modal-list-code">{item.product_code}</span>
-                      ) : null}
-                    </a>
-                  </li>
-                ))}
-                {missingImagesCount > missingImageSamples.length ? (
-                  <li className="prod-desk-modal-list-more">
-                    +{missingImagesCount - missingImageSamples.length} more
-                  </li>
-                ) : null}
-              </ul>
-            ) : null}
-            <div className="prod-desk-modal-actions">
-              <button
-                type="button"
-                className="prod-desk-modal-btn prod-desk-modal-btn--secondary"
-                style={{ borderRadius: 9999 }}
-                onClick={() => setMissingImagesOpen(false)}
-              >
-                Remind me later
-              </button>
-              <a
-                href={
-                  missingImageSamples[0]?.id
-                    ? editUrl(missingImageSamples[0].id)
-                    : addUrl
-                }
-                className="prod-desk-modal-btn prod-desk-modal-btn--primary"
-                style={{ borderRadius: 9999 }}
-              >
-                Add images
-              </a>
-            </div>
-          </div>
-        </div>
-      ) : null}
+      <CategorySearchCoach
+        coach={featureCoach}
+        categoryTargetRef={categoryWrapRef}
+        searchTargetRef={searchWrapRef}
+        enabled={coachEnabled}
+        onTrySample={tryCoachSample}
+      />
     </div>
   );
 }

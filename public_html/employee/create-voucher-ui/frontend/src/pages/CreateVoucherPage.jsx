@@ -157,6 +157,9 @@ export default function CreateVoucherPage() {
     }
     return String(draftOr('purpose', init.purpose || fromUrl || CFG.purposes[0]?.value || 'general') || 'general')
   })
+  const [purposeChangeToast, setPurposeChangeToast] = useState('')
+  const purposeChangeToastTimer = useRef(null)
+  useEffect(() => () => window.clearTimeout(purposeChangeToastTimer.current), [])
   const [isRestricted, setIsRestricted] = useState(() => !!draftOr('isRestricted', !!init.is_restricted))
   const [items, setItems] = useState(initialItems)
   const [description, setDescription] = useState(() => String(draftOr('description', init.description || '') || ''))
@@ -368,6 +371,28 @@ export default function CreateVoucherPage() {
   // Payment type is chosen once (on Item 1) and applied to every item.
   function setPaymentTypeAll(value) {
     setItems((prev) => prev.map((it) => ({ ...it, payment_type: value })))
+  }
+  function showPurposeChangeToast(message) {
+    setPurposeChangeToast(message)
+    window.clearTimeout(purposeChangeToastTimer.current)
+    purposeChangeToastTimer.current = window.setTimeout(() => {
+      setPurposeChangeToast('')
+      purposeChangeToastTimer.current = null
+    }, 1800)
+  }
+  function handlePurposeChange(nextPurpose) {
+    if (nextPurpose === purpose) return
+
+    const changedBetweenPaymentPurposes =
+      (purpose === 'general' && nextPurpose === 'stock_purchase')
+      || (purpose === 'stock_purchase' && nextPurpose === 'general')
+    if (changedBetweenPaymentPurposes) {
+      const previousLabel = CFG.purposes.find((option) => option.value === purpose)?.label || purpose
+      const nextLabel = CFG.purposes.find((option) => option.value === nextPurpose)?.label || nextPurpose
+      showPurposeChangeToast(`Voucher purpose changed from ${previousLabel} to ${nextLabel}.`)
+    }
+
+    setPurpose(nextPurpose)
   }
   function addItem() {
     setItems((prev) => {
@@ -842,7 +867,7 @@ export default function CreateVoucherPage() {
                       name="voucher_purpose"
                       className={`cv-select${purpose ? ' is-valid' : ''}`}
                       value={purpose}
-                      onChange={(e) => setPurpose(e.target.value)}
+                      onChange={(e) => handlePurposeChange(e.target.value)}
                       disabled={fieldsLocked || CFG.lockPurpose}
                     >
                       {CFG.purposes.map((p) => (<option key={p.value} value={p.value}>{p.label}</option>))}
@@ -1452,6 +1477,13 @@ export default function CreateVoucherPage() {
           )}
         </div>
       </form>
+
+      {purposeChangeToast && (
+        <div className="cv-purpose-toast" role="status" aria-live="polite">
+          <CheckCircle2 size={17} aria-hidden="true" />
+          <span>{purposeChangeToast}</span>
+        </div>
+      )}
 
       {payeeModalOpen && (
         <div className="cv-modal-overlay" onMouseDown={(e) => { if (e.target === e.currentTarget) setPayeeModalOpen(false) }}>

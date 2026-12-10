@@ -307,6 +307,31 @@ $pagination = [
     'total_pages' => $totalPages,
 ];
 
+$featureCoachSample = null;
+try {
+    $coachStmt = $pdo->query(
+        "SELECT p.id, p.name, p.product_code, p.category_id, c.name AS category_name
+         FROM products p
+         INNER JOIN categories c ON c.id = p.category_id
+         WHERE TRIM(IFNULL(p.name, '')) <> ''
+           AND TRIM(IFNULL(c.name, '')) <> ''
+         ORDER BY p.id DESC
+         LIMIT 1"
+    );
+    $coachRow = $coachStmt ? $coachStmt->fetch(PDO::FETCH_ASSOC) : false;
+    if (is_array($coachRow) && !empty($coachRow['category_id'])) {
+        $featureCoachSample = [
+            'product_id' => (int) ($coachRow['id'] ?? 0),
+            'product_name' => (string) ($coachRow['name'] ?? ''),
+            'product_code' => (string) ($coachRow['product_code'] ?? ''),
+            'category_id' => (int) $coachRow['category_id'],
+            'category_name' => (string) ($coachRow['category_name'] ?? ''),
+        ];
+    }
+} catch (Throwable $e) {
+    $featureCoachSample = null;
+}
+
 $assetVersion = max(
     (int) (@filemtime(__DIR__ . '/../../stock-ui/dist/assets/stock-ui.js') ?: 0),
     (int) (@filemtime(__DIR__ . '/../../stock-ui/dist/assets/stock-ui.css') ?: 0),
@@ -495,6 +520,12 @@ html[data-theme="dark"] body.page-products-desk .employee-header--products-desk 
                     'count' => $missingImagesCount,
                     'samples' => $missingImageSamples,
                 ],
+                'featureCoach' => $featureCoachSample
+                    ? [
+                        'id' => 'category_search_v1',
+                        'sample' => $featureCoachSample,
+                    ]
+                    : null,
             ],
         ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | (defined('JSON_INVALID_UTF8_SUBSTITUTE') ? JSON_INVALID_UTF8_SUBSTITUTE : 0)) ?: '{"page":"products-list","data":{"products":[]}}' ?>;
     </script>

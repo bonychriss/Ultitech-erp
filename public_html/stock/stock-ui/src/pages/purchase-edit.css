@@ -1624,6 +1624,10 @@
   padding-bottom: 0.3rem;
 }
 
+.pe-shell--voucher .pe-grid3--purchase-header {
+  grid-template-columns: minmax(0, 1.4fr) repeat(2, minmax(0, 1fr));
+}
+
 .pe-shell--voucher .pe-grid3 .pe-span-2 {
   grid-column: span 2;
 }
@@ -1632,8 +1636,22 @@
   grid-column: 1 / -1;
 }
 
+.pe-shell--voucher .pe-supplier-select {
+  width: 100%;
+}
+
 .pe-shell--voucher .pe-grid3 .pe-type-option {
   padding: 0.38rem 0.75rem;
+}
+
+.pe-shell--voucher .pe-grid3--purchase-header .pe-type-toggle {
+  display: flex;
+  width: 100%;
+}
+
+.pe-shell--voucher .pe-grid3--purchase-header .pe-type-option {
+  flex: 1 1 0;
+  justify-content: center;
 }
 
 @media (max-width: 900px) {
@@ -1649,6 +1667,10 @@
 
   .pe-shell--voucher .pe-grid3 .pe-span-2 {
     grid-column: auto;
+  }
+
+  .pe-shell--voucher .pe-supplier-select {
+    width: 100%;
   }
 }
 

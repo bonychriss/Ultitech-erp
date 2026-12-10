@@ -775,6 +775,10 @@ $docFontImport = function_exists('sales_document_font_import_css')
         color: <?= $docBrandNavy ?>;
     }
 
+    .row-amount-due td {
+        padding-top: 10px;
+        color: #0f172a;
+    }
 
     .label-col {
         text-align: right;

@@ -163,6 +163,54 @@ $docFontStack = function_exists('sales_document_font_family_css')
 
             <div style="display: flex; justify-content: flex-end; margin-top: 10px;">
                 <table class="o-totals-table ov-quote-totals" style="width: auto; min-width: 300px; max-width: 100%;">
+                    <?php
+                    $sheetIsUltimate = function_exists('isUltimate') && isUltimate();
+                    $sheetCurrency = strtoupper(trim((string) ($currency ?? $order['currency'] ?? 'TZS')));
+                    if ($sheetCurrency === '') {
+                        $sheetCurrency = 'TZS';
+                    }
+                    $sheetMoney = static function (float $amount) use ($sheetCurrency): string {
+                        return htmlspecialchars($sheetCurrency, ENT_QUOTES, 'UTF-8') . ' ' . number_format($amount, 2);
+                    };
+                    $sheetSubtotal = array_key_exists('subtotal', $order) && $order['subtotal'] !== null && $order['subtotal'] !== ''
+                        ? (float) $order['subtotal']
+                        : max(0, (float) ($order['total_amount'] ?? 0) - (float) ($order['tax_amount'] ?? 0));
+                    $sheetTax = (float) ($order['tax_amount'] ?? 0);
+                    $sheetTotal = (float) ($order['total_amount'] ?? 0);
+                    $sheetBalanceDue = array_key_exists('balance_due', $order)
+                        ? (float) $order['balance_due']
+                        : $sheetTotal;
+                    ?>
+                    <?php if ($sheetIsUltimate): ?>
+                    <tr class="o-totals-muted">
+                        <td>Untaxed Amount:</td>
+                        <td class="num" style="white-space: nowrap;"><?php echo $sheetMoney($sheetSubtotal); ?></td>
+                    </tr>
+                    <?php if (isset($order['discount_amount']) && (float) $order['discount_amount'] > 0): ?>
+                    <tr class="o-totals-muted">
+                        <td>Discount:</td>
+                        <td class="num">-<?php echo $sheetMoney((float) $order['discount_amount']); ?></td>
+                    </tr>
+                    <?php endif; ?>
+                    <tr class="o-totals-muted">
+                        <td>Taxes:</td>
+                        <td class="num" style="white-space: nowrap;"><?php echo $sheetMoney($sheetTax); ?></td>
+                    </tr>
+                    <?php if (isset($order['shipping_charges']) && (float) $order['shipping_charges'] > 0): ?>
+                    <tr class="o-totals-muted">
+                        <td>Shipping:</td>
+                        <td class="num"><?php echo $sheetMoney((float) $order['shipping_charges']); ?></td>
+                    </tr>
+                    <?php endif; ?>
+                    <tr class="o-totals-grand grand-total" style="border-top: 2px solid #000; font-weight: bold;">
+                        <td>Total:</td>
+                        <td class="num" style="white-space: nowrap;"><?php echo $sheetMoney($sheetTotal); ?></td>
+                    </tr>
+                    <tr class="o-totals-due">
+                        <td>Amount Due:</td>
+                        <td class="num" style="white-space: nowrap;"><?php echo $sheetMoney($sheetBalanceDue); ?></td>
+                    </tr>
+                    <?php else: ?>
                     <?php if (isset($order['discount_amount']) && (float)$order['discount_amount'] > 0): ?>
                     <tr><td>Discount</td><td class="num">-<?php echo number_format((float) $order['discount_amount'], 2); ?></td></tr>
                     <?php endif; ?>
@@ -175,6 +223,7 @@ $docFontStack = function_exists('sales_document_font_family_css')
                     <tr class="grand-total" style="border-top: 2px solid #000; font-weight: bold;">
                         <td>Total</td><td class="num"><?php echo number_format($order['total_amount'], 2); ?></td>
                     </tr>
+                    <?php endif; ?>
                 </table>
             </div>
             <?php

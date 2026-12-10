@@ -1025,11 +1025,20 @@ $docFontImport = function_exists('sales_document_font_import_css')
         : $spareGrandAmt;
     // Ultimate keeps the classic 4-line tax summary; Roadmaster stays Total + Amount Due.
     $spareShowClassicTaxTotals = !$isRoadmasterBrand;
-    $spareFmtAmt = static function (float $amount) use ($spareDualMoney): string {
+    $spareFmtAmt = static function (float $amount) use ($spareDualMoney, $spareShowClassicTaxTotals, $invoice, $currency): string {
         if ($spareDualMoney) {
             return (string) ($spareDualMoney)($amount);
         }
-        return number_format($amount, 2);
+        $formatted = number_format($amount, 2);
+        // Ultimate classic totals use a currency prefix (e.g. TZS 360.00).
+        if ($spareShowClassicTaxTotals) {
+            $code = strtoupper(trim((string) ($invoice['currency'] ?? $currency ?? 'TZS')));
+            if ($code === '') {
+                $code = 'TZS';
+            }
+            return htmlspecialchars($code, ENT_QUOTES, 'UTF-8') . ' ' . $formatted;
+        }
+        return $formatted;
     };
     ?>
     <div class="spare-footer-area avoid-break">

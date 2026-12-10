@@ -42,7 +42,7 @@ $html = str_replace("'/src/assets/", "'" . $assetBase, $html);
 
 $companyName = trim((string) (($layout2Brand['name'] ?? '') ?: ''));
 if ($companyName !== '') {
-    $safeTitle = htmlspecialchars($companyName . ' ù PPE Spatial Try-On', ENT_QUOTES, 'UTF-8');
+    $safeTitle = htmlspecialchars($companyName . ' ÔøΩ PPE Spatial Try-On', ENT_QUOTES, 'UTF-8');
     $html = (string) preg_replace(
         '#<title>[^<]*</title>#i',
         '<title>' . $safeTitle . '</title>',

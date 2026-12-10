@@ -14,4 +14,16 @@ if (!isset($_GET['period']) || (string) $_GET['period'] === '') {
     $_GET['period'] = '30';
 }
 
-require dirname(__DIR__) . DIRECTORY_SEPARATOR . 'attendance.php';
+$root = dirname(__DIR__);
+$entry = $root . DIRECTORY_SEPARATOR . 'entries' . DIRECTORY_SEPARATOR . 'attendance.php';
+$legacy = $root . DIRECTORY_SEPARATOR . 'attendance.php';
+if (is_file($entry)) {
+    require $entry;
+} elseif (is_file($legacy)) {
+    require $legacy;
+} else {
+    http_response_code(500);
+    header('Content-Type: text/plain; charset=utf-8');
+    echo 'Attendance entry not found (entries/attendance.php or attendance.php).';
+    exit;
+}

@@ -70,10 +70,17 @@ try {
         }
     }
 
-    // Employees see only their own vouchers; admins see every voucher in scope.
+    // Employees see their own vouchers; Finance also sees restricted vouchers in scope.
     $isAdminViewer = function_exists('isAdmin') && isAdmin();
+    $canSeeRestricted = function_exists('canViewRestrictedPaymentVouchers')
+        && canViewRestrictedPaymentVouchers();
     if (!$isAdminViewer) {
-        $where_conditions[] = 'pv.created_by = ?';
+        if ($canSeeRestricted) {
+            $where_conditions[] = '(pv.created_by = ? OR IFNULL(pv.is_restricted, 0) = 1)';
+        } else {
+            $where_conditions[] = 'pv.created_by = ?';
+            $where_conditions[] = 'IFNULL(pv.is_restricted, 0) = 0';
+        }
         $params[] = (int) ($_SESSION['user_id'] ?? 0);
     }
     // Private auto-drafts (Back from create) — creator only, even for admins.
@@ -178,10 +185,8 @@ try {
     $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
     $myId = (int) ($_SESSION['user_id'] ?? 0);
-    $uDept = strtolower(trim((string) ($_SESSION['department'] ?? '')));
     $isAdminUser = function_exists('isAdmin') ? isAdmin() : false;
     $canFinance = function_exists('isFinance') ? isFinance() : false;
-    $canSeeRestricted = $isAdminUser || $canFinance || (preg_match('/(finance|accounts|accounting)/i', $uDept) === 1);
     $roleAdmin = defined('ROLE_ADMIN') ? ROLE_ADMIN : 'admin';
     $statusPending = defined('STATUS_PENDING') ? STATUS_PENDING : 'pending';
     $statusDraft = defined('STATUS_DRAFT') ? STATUS_DRAFT : 'draft';
@@ -216,9 +221,12 @@ try {
         $isPostedFlag = (int) ($v['is_posted'] ?? 0) === 1;
         $isRestricted = (int) ($v['is_restricted'] ?? 0) === 1;
         $isCreator = ((int) ($v['created_by'] ?? 0) === $myId);
+        if ($isRestricted && !$canSeeRestricted) {
+            continue;
+        }
         $statusLower = strtolower((string) ($v['status'] ?? ''));
 
-        $canView = $isRestricted ? ($canSeeRestricted || $isCreator) : true;
+        $canView = !$isRestricted || $canSeeRestricted;
 
         $looksDraft = ((int) ($v['is_draft'] ?? 0) === 1)
             || $statusLower === $statusDraft
@@ -271,7 +279,7 @@ try {
         if ($isAdminUser) {
             $canEditFull = true;
         } elseif ($isRestricted) {
-            $canEditFull = $canFinance || $isCreator;
+            $canEditFull = $canSeeRestricted;
         } elseif ($isPostedFlag) {
             $canEditFull = false;
         } elseif ($canFinance) {
@@ -282,9 +290,7 @@ try {
 
         $canLimitedEdit = false;
         if ($limitedEditEnabled && $statusLower === 'approved') {
-            $canLimitedEdit = $isRestricted
-                ? ($isAdminUser || $canFinance || $isCreator)
-                : ($myId > 0);
+            $canLimitedEdit = $isRestricted ? $canSeeRestricted : ($myId > 0);
         }
         $canEdit = $canEditFull || $canLimitedEdit;
 

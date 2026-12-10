@@ -26,6 +26,8 @@ if (function_exists('ensureVoucherReferenceColumn')) ensureVoucherReferenceColum
 try {
     $userId = (int) ($_SESSION['user_id'] ?? 0);
     $ownOnly = isset($_GET['mine']) && (string) $_GET['mine'] === '1';
+    $canSeeRestricted = function_exists('canViewRestrictedPaymentVouchers')
+        && canViewRestrictedPaymentVouchers();
 
     $companySql = '';
     $companyParams = [];
@@ -45,6 +47,7 @@ try {
         $ownerSql = ' AND created_by = ?';
         $ownerParams = [$userId];
     }
+    $restrictedSql = $canSeeRestricted ? '' : ' AND IFNULL(is_restricted, 0) = 0';
     $privateDraftSql = '';
     $privateDraftParams = [];
     if (function_exists('paymentVoucherHideOthersPrivateDraftsSql')) {
@@ -61,7 +64,7 @@ try {
             SUM(CASE WHEN status='rejected' THEN 1 ELSE 0 END) AS rejected,
             SUM(CASE WHEN IFNULL(is_paid,0) = 1 AND IFNULL(is_posted,0) = 0 THEN 1 ELSE 0 END) AS paid,
             SUM(CASE WHEN IFNULL(is_posted,0) = 1 THEN 1 ELSE 0 END) AS posted
-        FROM payment_vouchers WHERE 1=1" . $companySql . $ownerSql . $privateDraftSql);
+        FROM payment_vouchers WHERE 1=1" . $companySql . $ownerSql . $restrictedSql . $privateDraftSql);
     $stmt->execute(array_merge($companyParams, $ownerParams, $privateDraftParams));
     $statsRow = $stmt->fetch(PDO::FETCH_ASSOC) ?: [];
 
@@ -77,7 +80,7 @@ try {
     ];
 
     // Breakdown by currency.
-    $stmt = $pdo->prepare("SELECT currency, SUM(total_amount) AS val FROM payment_vouchers WHERE 1=1" . $companySql . $ownerSql . $privateDraftSql . " GROUP BY currency");
+    $stmt = $pdo->prepare("SELECT currency, SUM(total_amount) AS val FROM payment_vouchers WHERE 1=1" . $companySql . $ownerSql . $restrictedSql . $privateDraftSql . " GROUP BY currency");
     $stmt->execute(array_merge($companyParams, $ownerParams, $privateDraftParams));
     $currencyTotals = [];
     foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
@@ -116,6 +119,7 @@ try {
         $listOwnerSql = ' AND pv.created_by = ?';
         $listOwnerParams = [$userId];
     }
+    $listRestrictedSql = $canSeeRestricted ? '' : ' AND IFNULL(pv.is_restricted, 0) = 0';
     $listPrivateDraftSql = '';
     $listPrivateDraftParams = [];
     if (function_exists('paymentVoucherHideOthersPrivateDraftsSql')) {
@@ -137,7 +141,7 @@ try {
                 u.full_name AS creator_name, u.department
             FROM payment_vouchers pv
             LEFT JOIN users u ON pv.created_by = u.id
-            WHERE 1=1" . $listScopeSql . $listOwnerSql . $listPrivateDraftSql . " "
+            WHERE 1=1" . $listScopeSql . $listOwnerSql . $listRestrictedSql . $listPrivateDraftSql . " "
         . (function_exists('buildPaymentVoucherListOrderBySql')
             ? buildPaymentVoucherListOrderBySql('newest', 'pv')
             : 'ORDER BY pv.id DESC');
@@ -181,10 +185,8 @@ try {
     }
 
     $myId = $userId;
-    $uDept = strtolower(trim((string) ($_SESSION['department'] ?? '')));
     $isAdminUser = function_exists('isAdmin') ? isAdmin() : false;
     $canFinance = function_exists('isFinance') ? isFinance() : false;
-    $canSeeRestricted = $isAdminUser || $canFinance || (preg_match('/(finance|accounts|accounting)/i', $uDept) === 1);
     $statusApproved = defined('STATUS_APPROVED') ? STATUS_APPROVED : 'approved';
     $statusPending = defined('STATUS_PENDING') ? STATUS_PENDING : 'pending';
     $statusDraft = defined('STATUS_DRAFT') ? STATUS_DRAFT : 'draft';
@@ -216,9 +218,12 @@ try {
         $isPostedFlag = (int) ($v['is_posted'] ?? 0) === 1;
         $isRestricted = (int) ($v['is_restricted'] ?? 0) === 1;
         $isCreator = ((int) ($v['created_by'] ?? 0) === $myId);
+        if ($isRestricted && !$canSeeRestricted) {
+            continue;
+        }
         $statusLower = strtolower((string) ($v['status'] ?? ''));
 
-        $canView = $isRestricted ? ($canSeeRestricted || $isCreator) : true;
+        $canView = !$isRestricted || $canSeeRestricted;
 
         $looksDraft = ((int) ($v['is_draft'] ?? 0) === 1)
             || $statusLower === $statusDraft
@@ -260,7 +265,7 @@ try {
         if ($isAdminUser) {
             $canEditFull = true;
         } elseif ($isRestricted) {
-            $canEditFull = $canFinance || $isCreator;
+            $canEditFull = $canSeeRestricted;
         } elseif ($isPostedFlag) {
             $canEditFull = false;
         } elseif ($canFinance) {
@@ -270,7 +275,7 @@ try {
         }
         $canLimitedEdit = false;
         if ($limitedEditEnabled && $statusLower === 'approved') {
-            $canLimitedEdit = $isRestricted ? ($isAdminUser || $canFinance || $isCreator) : ($myId > 0);
+            $canLimitedEdit = $isRestricted ? $canSeeRestricted : ($myId > 0);
         }
         $canEdit = $canEditFull || $canLimitedEdit;
         $canDelete = $statusLower !== $statusApproved && ($isAdminUser || $isCreator);
@@ -313,7 +318,7 @@ try {
     }
 
     // Top payees (same scope as the list).
-    $tpSql = "SELECT payee_name, SUM(total_amount) AS total FROM payment_vouchers WHERE 1=1" . $companySql . $ownerSql
+    $tpSql = "SELECT payee_name, SUM(total_amount) AS total FROM payment_vouchers WHERE 1=1" . $companySql . $ownerSql . $restrictedSql
         . " AND (status='approved' OR is_paid=1) GROUP BY payee_name ORDER BY total DESC LIMIT 5";
     $stmt = $pdo->prepare($tpSql);
     $stmt->execute(array_merge($companyParams, $ownerParams));

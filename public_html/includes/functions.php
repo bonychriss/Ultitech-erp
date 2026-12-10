@@ -1039,9 +1039,7 @@ function togglePaymentVoucherReference(int $voucherId, int $userId): array
     }
 
     if (!empty($row['is_restricted']) && (int) $row['is_restricted'] === 1) {
-        $canView = function_exists('isAdmin') && (isAdmin() || isFinance())
-            || (int) ($row['created_by'] ?? 0) === $userId;
-        if (!$canView) {
+        if (!canViewRestrictedPaymentVouchers()) {
             return ['ok' => false, 'error' => 'You cannot update this restricted voucher.'];
         }
     }
@@ -4403,6 +4401,11 @@ function getPendingPaymentVoucherTasks(PDO $pdo, ?int $userId = null, ?string $u
     if (!($pdo instanceof PDO) || !erp_connection_has_table($pdo, 'payment_vouchers')) {
         return array();
     }
+    if (function_exists('ensureRestrictedColumn')) {
+        ensureRestrictedColumn();
+    }
+    $canSeeRestricted = function_exists('canViewRestrictedPaymentVouchers')
+        && canViewRestrictedPaymentVouchers();
 
     $userId = $userId !== null ? (int) $userId : (int) ($_SESSION['user_id'] ?? 0);
     if ($userName === null || trim((string) $userName) === '') {
@@ -4419,7 +4422,8 @@ function getPendingPaymentVoucherTasks(PDO $pdo, ?int $userId = null, ?string $u
 
     $select = 'id, voucher_no, payee_name, total_amount, currency, status, date_created, created_at,
                applicant, department_manager, checked_by, prepared_by, general_manager, created_by,
-               IFNULL(is_paid,0) AS is_paid, IFNULL(is_posted,0) AS is_posted, approved_by';
+               IFNULL(is_paid,0) AS is_paid, IFNULL(is_posted,0) AS is_posted,
+               IFNULL(is_restricted,0) AS is_restricted, approved_by';
     $where = array();
     $params = array();
 
@@ -4456,6 +4460,9 @@ function getPendingPaymentVoucherTasks(PDO $pdo, ?int $userId = null, ?string $u
     $personalSql = $personalParts ? ('(' . implode(' OR ', $personalParts) . ')') : '0=1';
     $where[] = "status IN ('confirming', 'pending')";
     $where[] = $personalSql;
+    if (!$canSeeRestricted) {
+        $where[] = 'IFNULL(is_restricted,0) = 0';
+    }
 
     if (function_exists('companyScopeSql')) {
         try {
@@ -7861,6 +7868,14 @@ function isFinance()
     return (preg_match('/\b(finance|account|accounts|accounting)\b/i', $dept) === 1);
 }
 
+/**
+ * Restricted payment vouchers are visible only to signed-in admins and finance users.
+ */
+function canViewRestrictedPaymentVouchers(): bool
+{
+    return isLoggedIn() && (isAdmin() || isFinance());
+}
+
 function erpRequestWantsJson(): bool
 {
     if (defined('ERP_FORCE_JSON_RESPONSE') && ERP_FORCE_JSON_RESPONSE) {
@@ -8494,13 +8509,7 @@ function canEditVoucherRow(array $voucher, $user_id): bool
 
     // Restricted Check
     if (!empty($voucher['is_restricted']) && (int) $voucher['is_restricted'] === 1) {
-        if (function_exists('isFinance') && isFinance()) {
-            return true;
-        }
-        if ((int) ($voucher['created_by'] ?? 0) === (int) $user_id) {
-            return true;
-        }
-        return false;
+        return canViewRestrictedPaymentVouchers();
     }
 
     // Once posted, only admin can edit
@@ -8621,13 +8630,7 @@ function canLimitedEditApprovedVoucher($voucher_id, $user_id): bool
     }
 
     if (!empty($voucher['is_restricted']) && (int) $voucher['is_restricted'] === 1) {
-        if (isAdmin() || (function_exists('isFinance') && isFinance())) {
-            return true;
-        }
-        if ((int) ($voucher['created_by'] ?? 0) === (int) $user_id) {
-            return true;
-        }
-        return false;
+        return canViewRestrictedPaymentVouchers();
     }
 
     // Non-restricted approved vouchers: any logged-in user when the company setting is on.
@@ -10739,6 +10742,7 @@ function getNotificationsForCurrentUser($limit = 10)
         }
     }
     unset($row);
+    $rows = filterRestrictedPaymentVoucherNotifications($rows);
     notificationsUiRequireLib();
     if (function_exists('notificationsUiFilterRowsByPreferences')) {
         $rows = notificationsUiFilterRowsByPreferences($rows);
@@ -10753,6 +10757,7 @@ function getNotificationsForCurrentUserPaged($limit = 20, $offset = 0)
     ensureNotificationsSchema();
     $limit = (int) $limit;
     $offset = (int) $offset;
+    $rows = [];
     if (isAdmin()) {
         $uid = (int) ($_SESSION['user_id'] ?? 0);
         $stmt = $pdo->prepare(
@@ -10767,16 +10772,16 @@ function getNotificationsForCurrentUserPaged($limit = 20, $offset = 0)
         $stmt->bindValue(2, $limit, PDO::PARAM_INT);
         $stmt->bindValue(3, $offset, PDO::PARAM_INT);
         $stmt->execute();
-        return $stmt->fetchAll();
+        $rows = $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
     } else if (isLoggedIn()) {
         $stmt = $pdo->prepare("SELECT id, title, message, type, voucher_id, is_read, COALESCE(updated_at, created_at) AS created_at FROM notifications WHERE (audience IN ('user','all') AND (user_id = ? OR audience='all')) ORDER BY COALESCE(updated_at, created_at) DESC LIMIT ? OFFSET ?");
         $stmt->bindValue(1, (int) $_SESSION['user_id'], PDO::PARAM_INT);
         $stmt->bindValue(2, $limit, PDO::PARAM_INT);
         $stmt->bindValue(3, $offset, PDO::PARAM_INT);
         $stmt->execute();
-        return $stmt->fetchAll();
+        $rows = $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
     }
-    return [];
+    return filterRestrictedPaymentVoucherNotifications($rows);
 }
 
 /**
@@ -10831,6 +10836,95 @@ function nc_guess_voucher_id_from_notification(array $n): int
     } catch (Throwable $e) {
         return 0;
     }
+}
+
+function filterRestrictedPaymentVoucherNotifications(array $rows): array
+{
+    if ($rows === [] || canViewRestrictedPaymentVouchers()) {
+        return $rows;
+    }
+
+    global $pdo;
+    $voucherIdsByKey = [];
+    $voucherIds = [];
+    $voucherRelatedByKey = [];
+
+    foreach ($rows as $key => $row) {
+        $source = strtolower(trim((string) ($row['src'] ?? $row['source'] ?? 'core')));
+        $title = (string) ($row['title'] ?? '');
+        $message = (string) ($row['message'] ?? '');
+        $link = (string) ($row['link_url'] ?? $row['link'] ?? '');
+        $voucherId = (int) ($row['voucher_id'] ?? 0);
+        if ($voucherId <= 0 && function_exists('nc_guess_voucher_id_from_notification')) {
+            $voucherId = nc_guess_voucher_id_from_notification($row);
+        }
+        if ($voucherId <= 0 && stripos($link, 'view-voucher.php') !== false) {
+            $query = (string) parse_url($link, PHP_URL_QUERY);
+            parse_str($query, $queryParams);
+            $voucherId = (int) ($queryParams['id'] ?? 0);
+        }
+
+        $isVoucherRelated = $source !== 'system'
+            || stripos($title . ' ' . $message, 'voucher') !== false
+            || stripos($link, 'view-voucher.php') !== false;
+        $voucherIdsByKey[$key] = $voucherId;
+        $voucherRelatedByKey[$key] = $isVoucherRelated;
+        if ($voucherId > 0) {
+            $voucherIds[$voucherId] = $voucherId;
+        }
+    }
+
+    $restrictedByVoucherId = [];
+    if ($voucherIds !== []) {
+        if (function_exists('ensureRestrictedColumn')) {
+            ensureRestrictedColumn();
+        }
+        if (!function_exists('columnExists') || !columnExists('payment_vouchers', 'is_restricted', $pdo)) {
+            error_log('filterRestrictedPaymentVoucherNotifications: restricted-voucher column is unavailable.');
+        } else {
+            $ids = array_values($voucherIds);
+            $placeholders = implode(',', array_fill(0, count($ids), '?'));
+            $sql = "SELECT pv.id, IFNULL(pv.is_restricted,0) AS is_restricted
+                    FROM payment_vouchers pv
+                    WHERE pv.id IN ({$placeholders})";
+            $params = $ids;
+            if (function_exists('companyScopeSql')) {
+                list($scopeSql, $scopeParams) = companyScopeSql('payment_vouchers', 'pv');
+                $sql .= $scopeSql;
+                $params = array_merge($params, $scopeParams);
+            } elseif (function_exists('getCompanySql')) {
+                $sql .= getCompanySql('pv');
+                $params = array_merge($params, getCompanyParam());
+            }
+
+            try {
+                $stmt = $pdo->prepare($sql);
+                $stmt->execute($params);
+                foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $voucher) {
+                    $restrictedByVoucherId[(int) $voucher['id']] = (int) $voucher['is_restricted'] === 1;
+                }
+            } catch (Throwable $e) {
+                error_log('filterRestrictedPaymentVoucherNotifications: ' . $e->getMessage());
+                $restrictedByVoucherId = [];
+            }
+        }
+    }
+
+    $filtered = [];
+    foreach ($rows as $key => $row) {
+        $voucherId = $voucherIdsByKey[$key] ?? 0;
+        $isVoucherRelated = $voucherRelatedByKey[$key] ?? true;
+        if ($isVoucherRelated && $voucherId <= 0) {
+            continue;
+        }
+        if ($voucherId > 0 && (!array_key_exists($voucherId, $restrictedByVoucherId)
+            || $restrictedByVoucherId[$voucherId])) {
+            continue;
+        }
+        $filtered[] = $row;
+    }
+
+    return $filtered;
 }
 
 /**
@@ -10924,7 +11018,7 @@ function getNotificationCentreFeedPaged(int $limit = 20, int $offset = 0, bool $
         $stmt->execute([$uid, $uid]);
     }
 
-    $rows = $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
+    $rows = filterRestrictedPaymentVoucherNotifications($stmt->fetchAll(PDO::FETCH_ASSOC) ?: []);
     if ($includeDismissed || $rows === []) {
         return $rows;
     }
@@ -11151,6 +11245,7 @@ function getHeaderNotificationsMerged(int $limit = 12, bool $includeCoreVoucherF
         ];
     }
 
+    $merged = filterRestrictedPaymentVoucherNotifications($merged);
     usort($merged, static function (array $a, array $b): int {
         return strtotime($b['created_at'] ?: 'now') <=> strtotime($a['created_at'] ?: 'now');
     });
@@ -11198,12 +11293,20 @@ function getUnreadCoreNotificationsForPoll(int $userId, int $limit = 15): array
         );
         $stmt->execute([$userId]);
 
-        return filterOutDismissedNotifications($stmt->fetchAll(PDO::FETCH_ASSOC) ?: [], 'core', $userId);
+        return filterOutDismissedNotifications(
+            filterRestrictedPaymentVoucherNotifications($stmt->fetchAll(PDO::FETCH_ASSOC) ?: []),
+            'core',
+            $userId
+        );
     }
     $stmt = $pdo->prepare("SELECT id, title, message, type, voucher_id, is_read, created_at FROM notifications WHERE is_read = 0 AND audience IN ('user','all') AND (user_id = ? OR audience='all') ORDER BY created_at DESC LIMIT " . (int) $limit);
     $stmt->execute([$userId]);
 
-    return filterOutDismissedNotifications($stmt->fetchAll(PDO::FETCH_ASSOC) ?: [], 'core', $userId);
+    return filterOutDismissedNotifications(
+        filterRestrictedPaymentVoucherNotifications($stmt->fetchAll(PDO::FETCH_ASSOC) ?: []),
+        'core',
+        $userId
+    );
 }
 
 function markCoreNotificationRead(int $id): bool
@@ -11962,6 +12065,9 @@ function notifyPaymentVoucherCurrentTurn($voucher_id): void
 function canDeleteVoucher($voucher_id, $user_id)
 {
     global $pdo;
+    if (function_exists('ensureRestrictedColumn')) {
+        ensureRestrictedColumn();
+    }
     $companyId = (int) (currentCompanyId() ?? 0);
     $companySql = getCompanySql();
     if ($companySql !== '' && $companyId <= 0) {
@@ -11969,20 +12075,26 @@ function canDeleteVoucher($voucher_id, $user_id)
     }
 
     $params = array_merge([(int) $voucher_id], getCompanyParam());
+    $restrictedSelect = function_exists('columnExists') && columnExists('payment_vouchers', 'is_restricted', $pdo)
+        ? 'IFNULL(is_restricted,0) AS is_restricted'
+        : '0 AS is_restricted';
     try {
-        $stmt = $pdo->prepare("SELECT status, created_by FROM payment_vouchers WHERE id = ?" . $companySql);
+        $stmt = $pdo->prepare("SELECT status, created_by, {$restrictedSelect} FROM payment_vouchers WHERE id = ?" . $companySql);
         $stmt->execute($params);
     } catch (PDOException $e) {
         if (strpos($e->getMessage(), 'company_id') === false) {
             throw $e;
         }
-        $stmt = $pdo->prepare("SELECT status, created_by FROM payment_vouchers WHERE id = ?");
+        $stmt = $pdo->prepare("SELECT status, created_by, {$restrictedSelect} FROM payment_vouchers WHERE id = ?");
         $stmt->execute([(int) $voucher_id]);
     }
     $voucher = $stmt->fetch();
 
     if (!$voucher)
         return false;
+    if (!empty($voucher['is_restricted']) && !canViewRestrictedPaymentVouchers()) {
+        return false;
+    }
 
     // Admin can always delete
     if (isAdmin())
@@ -17809,6 +17921,9 @@ function deleteVoucherHard($voucherId, $userId)
 {
     global $pdo;
     try {
+        if (!canDeleteVoucher($voucherId, $userId)) {
+            return false;
+        }
         $companyId = (int) (currentCompanyId() ?? 0);
         if (columnExists('payment_vouchers', 'company_id')) {
             $stmt = $pdo->prepare("DELETE FROM payment_vouchers WHERE id = ? AND company_id = ?");

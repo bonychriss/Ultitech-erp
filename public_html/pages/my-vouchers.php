@@ -26,11 +26,10 @@ $stmt = $pdo->prepare("
     FROM payment_vouchers pv
     LEFT JOIN users u ON pv.created_by = u.id
     LEFT JOIN users ua ON pv.approved_by = ua.id
-    WHERE (pv.is_restricted = 0 OR pv.created_by = :myId OR :isAuth = 1)
+    WHERE (IFNULL(pv.is_restricted, 0) = 0 OR :canViewRestricted = 1)
     $orderBy
 ");
-$stmt->bindValue(':myId', $_SESSION['user_id'], PDO::PARAM_INT);
-$stmt->bindValue(':isAuth', (isAdmin() || isFinance()) ? 1 : 0, PDO::PARAM_INT);
+$stmt->bindValue(':canViewRestricted', canViewRestrictedPaymentVouchers() ? 1 : 0, PDO::PARAM_INT);
 $stmt->execute();
 $vouchers = $stmt->fetchAll();
 

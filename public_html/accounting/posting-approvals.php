@@ -1,6 +1,9 @@
 <?php
 require_once __DIR__ . '/../includes/functions.php';
 requireLogin();
+if (function_exists('ensureRestrictedColumn')) {
+    ensureRestrictedColumn();
+}
 
 $jeModule = isset($_GET['module']) ? htmlspecialchars((string) $_GET['module']) : 'balances';
 $page_title = 'Posting / Approval Workflow';
@@ -75,10 +78,14 @@ try {
         } catch (Throwable $e) {}
     }
 
+    $restrictedVoucherFilter = canViewRestrictedPaymentVouchers()
+        ? ''
+        : 'WHERE IFNULL(pv.is_restricted, 0) = 0';
     $voucherRows = $pdo->query(
         "SELECT pv.id, pv.voucher_no AS no, 'Payment Voucher' AS type, COALESCE(pv.description, '') AS description, COALESCE(pv.status, 'confirming') AS status, IFNULL(pv.is_posted, 0) AS is_posted, COALESCE(u.full_name, '') AS created_by_name, COALESCE(pv.date_created, pv.created_at) AS on_date, COALESCE(pv.total_amount, 0) AS amount, COALESCE(pv.department_manager, '') AS department_manager, COALESCE(pv.general_manager, '') AS general_manager, COALESCE(pv.prepared_by, '') AS prepared_by, COALESCE(pv.checked_by, '') AS checked_by, IFNULL(pv.is_restricted, 0) AS is_restricted
          FROM payment_vouchers pv
          LEFT JOIN users u ON u.id = pv.created_by
+         $restrictedVoucherFilter
          ORDER BY COALESCE(pv.date_created, pv.created_at) DESC, pv.id DESC
          LIMIT 1000"
     )->fetchAll(PDO::FETCH_ASSOC) ?: [];

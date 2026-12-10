@@ -453,8 +453,7 @@ function vv_load_view_payload(PDO $pdo, int $voucherId, array $opts = []): array
     }
 
     $isRestricted = !empty($voucher['is_restricted']) && (int) $voucher['is_restricted'] === 1;
-    $isCreator = ((int) ($voucher['created_by'] ?? 0)) === (int) $sessionUserId;
-    if ($isRestricted && !isAdmin() && !isFinance() && !$isCreator) {
+    if ($isRestricted && !canViewRestrictedPaymentVouchers()) {
         return ['ok' => false, 'error' => 'Access denied', 'code' => 403];
     }
     if (function_exists('viewerCanSeePrivateDraftVoucher')

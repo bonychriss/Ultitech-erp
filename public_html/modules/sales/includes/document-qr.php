@@ -1,7 +1,7 @@
 <?php
 /**
  * Optional QR printed on invoices and quotations (Sales Settings → QR-code).
- * Rounded modules + company logo center + corner frame.
+ * Rounded modules + company logo (bottom-right) + corner frame.
  * Expects $company_settings. Uses $docType / $invoice when present to pick the toggle.
  */
 if (!isset($company_settings) || !is_array($company_settings)) {

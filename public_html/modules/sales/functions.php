@@ -2573,12 +2573,13 @@ function sales_document_qr_styled_data_uri(string $targetUrl, int $size = 160, ?
         }
     }
 
-    // Center logo eye.
+    // Company logo badge — bottom-right (keeps finder patterns clear).
     $logoPath = sales_document_qr_logo_disk_path($companySettings);
-    $logoBox = (int) round($canvas * 0.28);
-    $logoBox = max($cell * 5, min((int) floor($canvas * 0.34), $logoBox));
-    $lx = (int) floor(($canvas - $logoBox) / 2);
-    $ly = (int) floor(($canvas - $logoBox) / 2);
+    $logoBox = (int) round($canvas * 0.22);
+    $logoBox = max($cell * 4, min((int) floor($canvas * 0.28), $logoBox));
+    $logoMargin = max($cell * 2, (int) round($canvas * 0.05));
+    $lx = max(0, $canvas - $logoBox - $logoMargin);
+    $ly = max(0, $canvas - $logoBox - $logoMargin);
     $eyePad = max(2, (int) round($cell * 0.35));
     sales_document_qr_fill_rounded_rect(
         $img,
@@ -2644,10 +2645,28 @@ function sales_document_qr_image_src(string $targetUrl, int $size = 112, ?array 
 
     // Prefer a short same-origin URL over a huge data-URI so React/PDF/img
     // pipelines never drop or clip the QR source.
-    $query = http_build_query([
+    // Always pass company_id: document-qr-image.php has no /{company}/ path, so without
+    // this it can fall back to assets/images/logo.png (currently Roadmaster) on Ultimate.
+    $queryParams = [
         'text' => $targetUrl,
         'size' => $size,
-    ]);
+    ];
+    $cid = (int) (currentCompanyId() ?? 0);
+    if ($cid <= 0 && is_array($companySettings)) {
+        $cid = (int) ($companySettings['company_id'] ?? 0);
+    }
+    if ($cid > 0) {
+        $queryParams['company_id'] = $cid;
+    }
+    $logoDisk = sales_document_qr_logo_disk_path($companySettings);
+    if ($logoDisk !== '') {
+        $root = str_replace('\\', '/', dirname(__DIR__, 2));
+        $diskNorm = str_replace('\\', '/', $logoDisk);
+        if (str_starts_with($diskNorm, $root . '/')) {
+            $queryParams['logo'] = substr($diskNorm, strlen($root) + 1);
+        }
+    }
+    $query = http_build_query($queryParams);
     if (function_exists('app_url')) {
         $local = trim((string) app_url('/modules/sales/document-qr-image.php?' . $query));
         if ($local !== '') {

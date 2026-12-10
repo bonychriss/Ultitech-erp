@@ -1015,7 +1015,16 @@ $docFontImport = function_exists('sales_document_font_import_css')
     </table>
 
     <?php
+    $spareTaxAmt = (float) ($invoice['tax_amount'] ?? 0);
     $spareGrandAmt = (float) ($invoice['total_amount'] ?? 0);
+    $spareSubAmt = array_key_exists('subtotal', $invoice) && $invoice['subtotal'] !== null && $invoice['subtotal'] !== ''
+        ? (float) $invoice['subtotal']
+        : max(0, $spareGrandAmt - $spareTaxAmt);
+    $spareBalanceDue = array_key_exists('balance_due', $invoice)
+        ? (float) $invoice['balance_due']
+        : $spareGrandAmt;
+    // Ultimate keeps the classic 4-line tax summary; Roadmaster stays Total + Amount Due.
+    $spareShowClassicTaxTotals = !$isRoadmasterBrand;
     $spareFmtAmt = static function (float $amount) use ($spareDualMoney): string {
         if ($spareDualMoney) {
             return (string) ($spareDualMoney)($amount);
@@ -1026,14 +1035,24 @@ $docFontImport = function_exists('sales_document_font_import_css')
     <div class="spare-footer-area avoid-break">
         <div class="spare-totals-container">
             <table class="spare-totals-table">
+                <?php if ($spareShowClassicTaxTotals): ?>
+                <tr>
+                    <td class="spare-label-col">Untaxed Amount:</td>
+                    <td><?= $spareFmtAmt($spareSubAmt) ?></td>
+                </tr>
+                <tr>
+                    <td class="spare-label-col">Taxes:</td>
+                    <td><?= $spareFmtAmt($spareTaxAmt) ?></td>
+                </tr>
+                <?php endif; ?>
                 <tr class="row-total">
-                    <td class="spare-label-col">Total</td>
+                    <td class="spare-label-col"><?= $spareShowClassicTaxTotals ? 'Total:' : 'Total' ?></td>
                     <td><?= $spareFmtAmt($spareGrandAmt) ?></td>
                 </tr>
-                <?php if (isset($invoice['balance_due'])): ?>
+                <?php if ($spareShowClassicTaxTotals || isset($invoice['balance_due'])): ?>
                 <tr class="row-amount-due">
-                    <td class="spare-label-col">Amount Due</td>
-                    <td><?= $spareFmtAmt((float) $invoice['balance_due']) ?></td>
+                    <td class="spare-label-col"><?= $spareShowClassicTaxTotals ? 'Amount Due:' : 'Amount Due' ?></td>
+                    <td><?= $spareFmtAmt($spareBalanceDue) ?></td>
                 </tr>
                 <?php endif; ?>
             </table>

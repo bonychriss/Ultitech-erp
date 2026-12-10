@@ -1182,6 +1182,13 @@ $docFontImport = function_exists('sales_document_font_import_css')
         </tbody>
     </table>
 
+    <?php
+    $truckBalanceDue = array_key_exists('balance_due', $invoice)
+        ? (float) $invoice['balance_due']
+        : $truckResolvedGrandTotal;
+    // Ultimate keeps Amount Due under the classic tax summary; Roadmaster truck omits it.
+    $truckShowAmountDue = !$isRoadmasterBrand;
+    ?>
     <div class="truck-totals-container avoid-break">
         <div>
         <table class="truck-totals-table">
@@ -1197,6 +1204,12 @@ $docFontImport = function_exists('sales_document_font_import_css')
                 <td class="label-col">Total:</td>
                 <td><?= $truckRenderDualMoney($truckResolvedGrandTotal) ?></td>
             </tr>
+            <?php if ($truckShowAmountDue): ?>
+            <tr class="row-amount-due">
+                <td class="label-col">Amount Due:</td>
+                <td><?= $truckRenderDualMoney($truckBalanceDue) ?></td>
+            </tr>
+            <?php endif; ?>
         </table>
         </div>
     </div>

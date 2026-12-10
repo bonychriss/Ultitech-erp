@@ -29,7 +29,7 @@ $docFontStack = function_exists('sales_document_font_family_css')
     : "'Arima', Arial, 'Helvetica Neue', Helvetica, sans-serif";
 ?>
 <div class="sheet-container" style="font-family: <?= $docFontStack ?>; font-size: 12px;">
-    <div class="sheet" style="display: flex; flex-direction: column; font-family: inherit;">
+    <div class="sheet" style="display: flex; flex-direction: column; font-family: inherit; position: relative; min-height: 297mm; padding-bottom: 120px; box-sizing: border-box;">
         <div class="sheet-header-title quot-sheet-header" style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 12px;">
             <h1 class="sheet-title<?= $sheetTitleLabel === 'Quotation' ? ' sheet-title--quotation' : '' ?>" style="font-size: 1.15rem;">
                 <?php if ($sheetTitleLabel !== 'Quotation' && $sheetTitleLabel !== 'Invoice'): ?>

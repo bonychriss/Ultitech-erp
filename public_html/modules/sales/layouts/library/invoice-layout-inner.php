@@ -443,11 +443,13 @@ if (!is_file($variantPath)) {
     return;
 }
 
+echo '<div class="sales-doc-page" style="position:relative;width:210mm;margin:0 auto;">';
 include $variantPath;
 
 if (!empty($document_footer_closing)) {
     include __DIR__ . '/../../includes/document-footer-message.php';
 }
+echo '</div>';
 
 if (!empty($libMoveFooterToPage2)) {
     $salesDocTermsNumber = (string) ($invoice['invoice_number'] ?? $invoice['order_number'] ?? '');

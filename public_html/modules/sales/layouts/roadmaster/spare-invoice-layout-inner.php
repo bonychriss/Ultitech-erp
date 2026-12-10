@@ -192,11 +192,12 @@ $docFontImport = function_exists('sales_document_font_import_css')
         padding-bottom: 4px;
         flex-shrink: 0;
         display: block !important;
-        position: relative;
+        /* Keep static so .document-qr-block--page-br can anchor to .spare-sheet. */
+        position: static;
         width: 100%;
         box-sizing: border-box;
         text-align: center;
-        min-height: 128px;
+        min-height: 40px;
     }
 
     .spare-sheet > .spare-doc-end > .document-footer-closing {
@@ -208,38 +209,9 @@ $docFontImport = function_exists('sales_document_font_import_css')
         text-align: center !important;
     }
 
-    .spare-sheet .document-qr-block {
-        display: block !important;
-        visibility: visible !important;
-        opacity: 1 !important;
-        margin: 0 !important;
-        padding: 0 !important;
-        text-align: center !important;
-        position: absolute !important;
-        right: 0;
-        bottom: 0;
-        z-index: 6;
-    }
-
-    .spare-sheet .document-qr-image {
-        width: 96px !important;
-        height: 96px !important;
-        max-width: 96px !important;
-        max-height: 96px !important;
-        min-width: 96px !important;
-        min-height: 96px !important;
-        display: block !important;
-        object-fit: contain !important;
-        background: #fff !important;
-    }
-
     @media print {
         .spare-sheet > .spare-doc-end {
-            position: absolute;
-            left: 10mm;
-            right: 10mm;
-            bottom: 8mm;
-            margin-top: 0 !important;
+            margin-top: 16px !important;
             padding-top: 0;
         }
     }

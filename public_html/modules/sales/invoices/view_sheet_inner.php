@@ -15,7 +15,7 @@ $sheetH = static function ($value): string {
     <div class="invoice-paid-watermark" aria-hidden="true"><span>PAID</span></div>
     <?php endif; ?>
 
-    <div class="sheet" style="display: flex; flex-direction: column; min-height: 297mm;">
+    <div class="sheet" style="display: flex; flex-direction: column; min-height: 297mm; position: relative; padding-bottom: 120px; box-sizing: border-box;">
         <div class="quot-sheet-header" style="display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 24px; min-width: 0;">
             <h1 class="sheet-title" style="margin: 0; font-size: 20pt; color: #1E272E; flex: 1 1 auto; min-width: 0; padding-right: 8px;">Invoice # <?php echo $sheetH($invoice['invoice_number'] ?? ''); ?></h1>
             <div class="quot-company-block" style="flex: 0 1 48%; max-width: 48%; min-width: 0; margin-left: auto; text-align: right; overflow-wrap: anywhere; word-break: break-word;">

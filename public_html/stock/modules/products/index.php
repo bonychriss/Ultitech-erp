@@ -176,7 +176,7 @@ try {
 }
 
 $sql = "SELECT p.id, p.name, p.product_code, p.brand, p.currency, p.unit_price, p.buying_price,
-               p.reorder_level, p.main_image, {$itemTypeSelect},
+               p.reorder_level, p.main_image, p.category_id, {$itemTypeSelect},
                {$mainImageExpr} AS resolved_main_image,
                c.name AS category_name, s.name AS supplier_name,
                st.quantity, st.location
@@ -252,6 +252,9 @@ foreach ($rows as $row) {
         'item_type' => (string) ($row['item_type'] ?? 'general'),
         'main_image' => $filename,
         'image_url' => $imageUrl,
+        'category_id' => isset($row['category_id']) && $row['category_id'] !== null && $row['category_id'] !== ''
+            ? (int) $row['category_id']
+            : null,
         'category_name' => $categoryName,
         'supplier_name' => $row['supplier_name'] ?? null,
         'quantity' => $qty,

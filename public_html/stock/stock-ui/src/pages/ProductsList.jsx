@@ -136,6 +136,8 @@ export default function ProductsList({ data }) {
   const [selectedIds, setSelectedIds] = useState([]);
   const [dupDismissed, setDupDismissed] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [categoryOpen, setCategoryOpen] = useState(false);
+  const [categoryQuery, setCategoryQuery] = useState('');
   const [suggestions, setSuggestions] = useState([]);
   const [suggestionsOpen, setSuggestionsOpen] = useState(false);
   const [suggestionsLoading, setSuggestionsLoading] = useState(false);
@@ -160,6 +162,8 @@ export default function ProductsList({ data }) {
   );
   const filterWrapRef = useRef(null);
   const searchWrapRef = useRef(null);
+  const categoryWrapRef = useRef(null);
+  const categoryInputRef = useRef(null);
   const searchAbortRef = useRef(null);
 
   const buildPageHref = (pageNum) => {

@@ -13,6 +13,10 @@ header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
 
 $q = stock_products_normalize_query(isset($_GET['q']) ? (string) $_GET['q'] : '');
+$categoryId = isset($_GET['category']) ? (int) $_GET['category'] : 0;
+if ($categoryId < 0) {
+    $categoryId = 0;
+}
 $limit = isset($_GET['limit']) ? (int) $_GET['limit'] : 10;
 if ($limit < 1) {
     $limit = 10;
@@ -59,6 +63,11 @@ $mainImageExpr = $hasProductImages
 if ($whereSql === '') {
     echo json_encode(['ok' => true, 'data' => [], 'q' => $q], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
     exit;
+}
+
+if ($categoryId > 0) {
+    $whereSql = '(' . $whereSql . ') AND p.category_id = ?';
+    $whereParams[] = $categoryId;
 }
 
 $sql = "SELECT p.id, p.name, p.product_code, p.unit_price, p.currency,

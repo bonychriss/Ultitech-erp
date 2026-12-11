@@ -46,6 +46,23 @@ function money(value) {
   return n.toLocaleString(undefined, { maximumFractionDigits: 2 })
 }
 
+function formatTime(value) {
+  if (!value) return ''
+  return new Date(value).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
+}
+
+function greetingParts(text) {
+  const match = String(text || '').match(/^(Good (?:morning|afternoon|evening), [^.!?]+[.!?])\s*(.*)$/i)
+  return match ? { greeting: match[1], rest: match[2] } : null
+}
+
+function emphasizeMetrics(text) {
+  const parts = String(text || '').split(/(TZS\s+[\d,.]+(?:\s?[KMB])?|\b\d+(?:,\d{3})*(?:\.\d+)?(?:\s+days?)?\b)/gi)
+  return parts.map((part, index) => (
+    index % 2 === 1 ? <strong key={index}>{part}</strong> : part
+  ))
+}
+
 function buildTable(reply) {
   if (reply.table && Array.isArray(reply.table.columns) && Array.isArray(reply.table.rows)) return reply.table
   const invoices = (reply.invoices || []).filter((invoice) => invoice && invoice.invoice_number)
@@ -98,12 +115,24 @@ function AssistantBody({ reply }) {
   })
   const table = buildTable(reply)
   const chart = buildChart(reply)
+  const greeting = greetingParts(reply.text)
   const maxValue = chart ? Math.max(...chart.values.map((v) => Number(v) || 0), 1) : 1
   const images = (reply.images || []).map((img) => ({ src: safeImageUrl(img && img.url), alt: (img && img.alt) || '' })).filter((img) => img.src)
   return (
     <>
-      {reply.text ? <p>{reply.text}</p> : null}
-      {reply.facts ? <p>{reply.facts}</p> : null}
+      {greeting ? (
+        <div className="gpt-reply-intro">
+          <strong>{greeting.greeting}</strong>
+          {greeting.rest ? <p>{greeting.rest}</p> : null}
+        </div>
+      ) : reply.text ? <p className="gpt-reply-text">{reply.text}</p> : null}
+      {reply.facts ? (
+        <div className="gpt-facts" role="note">
+          <span className="gpt-facts-icon" aria-hidden="true">i</span>
+          <p>{emphasizeMetrics(reply.facts)}</p>
+        </div>
+      ) : null}
+      {reply.analysis ? <p className="gpt-analysis">{reply.analysis}</p> : null}
       {table ? (
         <div className="gpt-table-wrap">
           <table className="gpt-table">
@@ -137,7 +166,27 @@ function AssistantBody({ reply }) {
 
       {links.length ? (
         <div className="gpt-links">
-          {links.map((link) => <a key={link.href + link.label} href={link.href}>{link.label}</a>)}
+          {links.map((link, index) => (
+            <a
+              key={link.href + link.label}
+              className={`gpt-action${index === links.length - 1 ? ' gpt-action-primary' : ''}`}
+              href={link.href}
+            >
+              <span>{link.label}</span>
+              {index === links.length - 1 ? (
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M14 3h7v7" />
+                  <path d="M10 14 21 3" />
+                  <path d="M21 14v6a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h6" />
+                </svg>
+              ) : (
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                  <path d="M14 2v6h6M8 13h8M8 17h8" />
+                </svg>
+              )}
+            </a>
+          ))}
         </div>
       ) : null}
     </>
@@ -173,9 +222,10 @@ export default function App() {
     if (!value || busy) return
     setBusy(true)
     setMessage('')
+    const sentAt = Date.now()
     setThread((prev) => [
       ...prev.filter((item) => !item.pending),
-      { role: 'user', text: value },
+      { role: 'user', text: value, createdAt: sentAt },
       { role: 'agent', pending: true },
     ])
     postAsk(value)
@@ -185,7 +235,7 @@ export default function App() {
           : (result.reply || { text: 'I could not read ERP data for this company.' })
         setThread((prev) => {
           const next = prev.filter((item) => !item.pending)
-          next.push({ role: 'agent', reply })
+          next.push({ role: 'agent', reply, createdAt: Date.now() })
           return next
         })
         if (voiced) speakReply(reply.text)
@@ -197,7 +247,7 @@ export default function App() {
       .catch(() => {
         setThread((prev) => {
           const next = prev.filter((item) => !item.pending)
-          next.push({ role: 'agent', reply: { text: 'I could not read ERP data for this company.' } })
+          next.push({ role: 'agent', reply: { text: 'I could not read ERP data for this company.' }, createdAt: Date.now() })
           return next
         })
       })
@@ -207,7 +257,7 @@ export default function App() {
   const listen = () => {
     const Speech = window.SpeechRecognition || window.webkitSpeechRecognition
     if (!Speech) {
-      setThread((prev) => [...prev, { role: 'agent', reply: { text: 'This browser cannot listen. Type the command in the message box.' } }])
+      setThread((prev) => [...prev, { role: 'agent', reply: { text: 'This browser cannot listen. Type the command in the message box.' }, createdAt: Date.now() }])
       return
     }
     const recognition = new Speech()
@@ -221,7 +271,7 @@ export default function App() {
     recognition.onerror = (event) => {
       setListening(false)
       if (event.error === 'not-allowed' || event.error === 'audio-capture' || event.error === 'no-speech') {
-        setThread((prev) => [...prev, { role: 'agent', reply: { text: 'I could not hear a command. Try again, or type it.' } }])
+        setThread((prev) => [...prev, { role: 'agent', reply: { text: 'I could not hear a command. Try again, or type it.' }, createdAt: Date.now() }])
       }
     }
     recognition.onresult = (event) => {
@@ -268,18 +318,34 @@ export default function App() {
               {thread.map((item, index) => (
                 item.role === 'user' ? (
                   <div className="gpt-row user" key={index}>
-                    <div className="gpt-user">{item.text}</div>
+                    <div className="gpt-user">
+                      <div className="gpt-user-text">{item.text}</div>
+                      {item.createdAt ? (
+                        <div className="gpt-user-meta">
+                          <time>{formatTime(item.createdAt)}</time>
+                          <svg width="17" height="14" viewBox="0 0 18 14" fill="none" aria-label="Sent">
+                            <path d="m1.5 7 3.2 3.2L11 3.8M7.2 7l3.2 3.2 6.1-6.4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+                          </svg>
+                        </div>
+                      ) : null}
+                    </div>
+                    <div className="gpt-user-avatar" aria-hidden="true">
+                      <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M12 12a5 5 0 1 0 0-10 5 5 0 0 0 0 10Zm0 2c-5.2 0-9 2.7-9 6.2 0 .9.7 1.6 1.6 1.6h14.8c.9 0 1.6-.7 1.6-1.6 0-3.5-3.8-6.2-9-6.2Z" />
+                      </svg>
+                    </div>
                   </div>
                 ) : (
                   <div className="gpt-row" key={index}>
                     <div className="gpt-assistant">
                       <div className="gpt-mark" aria-hidden="true">
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
+                        <svg width="32" height="32" viewBox="0 0 24 24" fill="currentColor">
                           <path d="M12 2l1.6 6.2L20 10l-6.4 1.8L12 18l-1.6-6.2L4 10l6.4-1.8L12 2z" />
                         </svg>
                       </div>
                       <div className="gpt-body">
                         <AssistantBody reply={item.pending ? { pending: true } : item.reply} />
+                        {!item.pending && item.createdAt ? <time className="gpt-agent-time">{formatTime(item.createdAt)}</time> : null}
                       </div>
                     </div>
                   </div>

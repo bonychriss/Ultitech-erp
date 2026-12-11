@@ -49,6 +49,21 @@ final class AiAssistantShell
             $uiCssTag = '<link rel="stylesheet" crossorigin href="' . htmlspecialchars($uiCss, ENT_QUOTES, 'UTF-8') . '">' . "\n";
         }
 
+        $companySlug = trim((string) ($erp['company_slug'] ?? ''));
+        $homeUrl = function_exists('company_url') && $companySlug !== ''
+            ? company_url('select-module', $companySlug)
+            : (function_exists('app_url') ? app_url('/select-module.php') : '/select-module.php');
+        $adminUrl = function_exists('company_url')
+            ? company_url('admin/dashboard.php', $companySlug !== '' ? $companySlug : null)
+            : (function_exists('app_url') ? app_url('/admin/dashboard.php') : '/admin/dashboard.php');
+        $employeeHeaderSubtitle = '<nav class="vv-breadcrumb ai-assistant-breadcrumb" aria-label="Breadcrumb">'
+            . '<a class="vv-breadcrumb-link erp-nav-back-ignore" href="' . htmlspecialchars($homeUrl, ENT_QUOTES, 'UTF-8') . '">Home</a>'
+            . '<span class="vv-breadcrumb-sep">/</span>'
+            . '<a class="vv-breadcrumb-link erp-nav-back-ignore" href="' . htmlspecialchars($adminUrl . '?module=' . rawurlencode((string) ($erp['module'] ?? '')), ENT_QUOTES, 'UTF-8') . '">Vouchers</a>'
+            . '<span class="vv-breadcrumb-sep">/</span>'
+            . '<span class="vv-breadcrumb-current">AI Assistant</span>'
+            . '</nav>';
+
         $headMarkup = '<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">' . "\n"
             . $uiCssTag
             . $this->pageChromeCss() . "\n"
@@ -61,8 +76,8 @@ final class AiAssistantShell
             'footerScripts' => '<script type="module" crossorigin src="'
                 . htmlspecialchars($uiJs, ENT_QUOTES, 'UTF-8')
                 . '"></script>',
-            'employeeHeaderTitle' => '',
-            'employeeHeaderSubtitle' => '',
+            'employeeHeaderTitle' => 'AI Assistant',
+            'employeeHeaderSubtitle' => $employeeHeaderSubtitle,
             'hideHeaderCompanyBranding' => true,
             'employeeHeaderExtraClass' => 'employee-header--ai-assistant',
             'mainRootClass' => 'ai-assistant-react-root',
@@ -105,13 +120,67 @@ body.page-ai-assistant .layout-main-wrapper > .flex-grow-1 {
     overflow: hidden;
 }
 body.page-ai-assistant .employee-header.employee-header--ai-assistant {
-    background: #ffffff !important;
+    background: #f8fafc !important;
     border: none !important;
     box-shadow: none !important;
     min-height: 0;
     height: auto !important;
-    flex: none;
-    padding: 0 1rem !important;
+    flex: 0 0 auto !important;
+    padding: 0 1.25rem !important;
+    position: relative !important;
+    z-index: 1020 !important;
+}
+body.page-ai-assistant .employee-header--ai-assistant::after {
+    display: none !important;
+}
+body.page-ai-assistant .employee-header--ai-assistant .header-content {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+    padding: 0.75rem 0 0.5rem !important;
+    min-height: 0;
+    width: 100%;
+    background: transparent !important;
+    gap: 0.5rem 1rem;
+}
+body.page-ai-assistant .employee-header--ai-assistant .employee-header-page-heading {
+    margin-left: 0 !important;
+    min-width: 0;
+    flex: 1 1 auto;
+}
+body.page-ai-assistant .employee-header--ai-assistant .employee-header-page-title {
+    font-size: clamp(1.125rem, 2vw, 1.5rem) !important;
+    font-weight: 700 !important;
+    color: #0f172a !important;
+    letter-spacing: -0.02em;
+}
+body.page-ai-assistant .employee-header--ai-assistant .employee-header-page-subtitle {
+    color: inherit !important;
+}
+body.page-ai-assistant .employee-header--ai-assistant .ai-assistant-breadcrumb {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem;
+    margin: 0;
+    font-size: 0.82rem;
+    line-height: 1.3;
+}
+body.page-ai-assistant .employee-header--ai-assistant .ai-assistant-breadcrumb .vv-breadcrumb-link {
+    color: #2563eb !important;
+    font-weight: 600;
+    text-decoration: none !important;
+}
+body.page-ai-assistant .employee-header--ai-assistant .ai-assistant-breadcrumb .vv-breadcrumb-link:hover {
+    color: #1d4ed8 !important;
+    text-decoration: underline !important;
+}
+body.page-ai-assistant .employee-header--ai-assistant .ai-assistant-breadcrumb .vv-breadcrumb-sep {
+    color: #94a3b8;
+}
+body.page-ai-assistant .employee-header--ai-assistant .ai-assistant-breadcrumb .vv-breadcrumb-current {
+    color: #64748b;
+    font-weight: 600;
 }
 body.page-ai-assistant main.main-content.ai-assistant-react-root {
     flex: 1 1 auto;
@@ -139,6 +208,16 @@ html[data-theme="dark"] body.page-ai-assistant main.main-content.ai-assistant-re
 html[data-theme="dark"] body.page-ai-assistant .employee-header.employee-header--ai-assistant,
 html[data-theme="dark"] body.page-ai-assistant #native-sidebar {
     background: #212121 !important;
+}
+html[data-theme="dark"] body.page-ai-assistant .employee-header--ai-assistant .employee-header-page-title {
+    color: #e9edef !important;
+}
+html[data-theme="dark"] body.page-ai-assistant .employee-header--ai-assistant .ai-assistant-breadcrumb .vv-breadcrumb-link {
+    color: #00a884 !important;
+}
+html[data-theme="dark"] body.page-ai-assistant .employee-header--ai-assistant .ai-assistant-breadcrumb .vv-breadcrumb-sep,
+html[data-theme="dark"] body.page-ai-assistant .employee-header--ai-assistant .ai-assistant-breadcrumb .vv-breadcrumb-current {
+    color: #8696a0 !important;
 }
 </style>
 CSS;

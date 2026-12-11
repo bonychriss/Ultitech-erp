@@ -10,4 +10,5 @@ if (!isset($_GET['module']) || (string) $_GET['module'] === '') {
 }
 $_GET['desk'] = 'import';
 
-require dirname(__DIR__) . DIRECTORY_SEPARATOR . 'revenue_entries.php';
+require_once __DIR__ . DIRECTORY_SEPARATOR . '_tenant_require.php';
+ultimate_tenant_require('pages/revenue_entries.php');

@@ -88,7 +88,7 @@ function salesReportsCan(string $action): bool
 
     return match ($action) {
         'view' => true,
-        'create' => $isManager || salesReportsIsSalesStaff(),
+        'create' => true,
         'edit' => true,
         'delete' => $isAdmin || $isManager,
         'export' => true,

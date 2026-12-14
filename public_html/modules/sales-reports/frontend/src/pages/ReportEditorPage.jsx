@@ -157,12 +157,6 @@ export default function ReportEditorPage() {
   } = useUnsavedLeaveGuard(dirty, listUrl)
   const { exporting, exportMessage, runExport } = useReportExport()
 
-  const handleExport = useCallback(async (format) => {
-    if (!reportId || exporting) return
-    setExportOpen(false)
-    await runExport(reportId, format)
-  }, [exporting, reportId, runExport])
-
   const applyDocumentContent = useCallback((html) => {
     const next = prepareHtmlForEditor(html || '')
     contentRef.current = next
@@ -487,15 +481,25 @@ export default function ReportEditorPage() {
             setIsFirstInfoPrompt(true)
             setShowInfo(true)
           }
+          return true
         } else {
           setSaveStatus('Save failed')
+          return false
         }
       } catch {
         setSaveStatus('Save failed')
+        return false
       }
     },
     [reportId, content, sections],
   )
+
+  const handleExport = useCallback(async (format) => {
+    if (!reportId || exporting) return
+    setExportOpen(false)
+    if (dirty && !(await saveDocument(false))) return
+    await runExport(reportId, format)
+  }, [dirty, exporting, reportId, runExport, saveDocument])
 
   useEffect(() => {
     if (!dirty || !reportId) return undefined

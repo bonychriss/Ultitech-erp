@@ -1,6 +1,6 @@
 <?php
 /**
- * Sales Report � export helpers (PDF, Word, Excel, Print).
+ * Sales Report - export helpers (PDF, Word, Excel, Print).
  */
 
 declare(strict_types=1);
@@ -10,7 +10,7 @@ require_once __DIR__ . '/sales-reports-data.php';
 require_once __DIR__ . '/sales-reports-format.php';
 require_once __DIR__ . '/ui-lib.php';
 
-function salesReportsExportHtml(array $report, string $contentHtml, bool $forPrint = false, bool $forPdf = false): string
+function salesReportsExportHtml(array $report, string $contentHtml, bool $forPrint = false, bool $forPdf = false, bool $forWord = false): string
 {
     $company = htmlspecialchars((string) ($_SESSION['company_name'] ?? 'Company'), ENT_QUOTES, 'UTF-8');
     $title = htmlspecialchars((string) ($report['report_name'] ?? 'Sales Report'), ENT_QUOTES, 'UTF-8');
@@ -36,6 +36,9 @@ function salesReportsExportHtml(array $report, string $contentHtml, bool $forPri
     if ($forPdf && function_exists('reportEngineRewriteCoverImagesForPdf')) {
         $contentHtml = reportEngineRewriteCoverImagesForPdf($contentHtml);
     }
+    if ($forWord && function_exists('reportEngineInlineCoverImagesForWord')) {
+        $contentHtml = reportEngineInlineCoverImagesForWord($contentHtml);
+    }
     $hasCover = str_contains($contentHtml, 'sr-cover-page');
     $headerBlock = $hasCover ? '' : (
         '<div class="report-header">'
@@ -46,11 +49,38 @@ function salesReportsExportHtml(array $report, string $contentHtml, bool $forPri
     );
 
     // Prefer DejaVu for PDF engines; keep DM Sans name for browser print/Word where web fonts load.
-    $fontStack = '"DM Sans", DejaVu Sans, sans-serif';
-    $bodyMargin = $hasCover ? '0 40px 0' : '40px';
+    $fontStack = $forWord ? 'Arial, sans-serif' : '"DM Sans", DejaVu Sans, sans-serif';
+    $pdfCss = $forPdf
+        ? ($hasCover
+            ? '@page :first { margin: 0; }'
+                . '.sr-report-body { margin: 0 40px; }'
+                . '.sr-cover-mark { display: block; margin: 0 auto 2mm; }'
+            : '')
+            . '.sr-kpi-grid { display: table; width: 100%; table-layout: fixed; border-spacing: 8px 0; }'
+            . '.sr-kpi-card { display: table-cell; width: 25%; }'
+        : '';
+    $wordCss = $forWord
+        ? '@page Section1 { size:595.3pt 841.9pt; margin:28.35pt; mso-header-margin:14.2pt; mso-footer-margin:14.2pt; mso-paper-source:0; }'
+            . 'div.Section1 { page:Section1; }'
+            . ($hasCover ? '.sr-report-body { margin:0 40px; }' : '')
+            // Word extends 100%-width tables through the right page margin.
+            . '.sr-report-body table { width:89% !important; }'
+        : '';
+    $wordSectionStart = $forWord ? '<div class="Section1">' : '';
+    $wordSectionEnd = $forWord ? '</div>' : '';
+    $coverPageCss = $forWord
+        ? '.sr-cover-page { page-break-after: always; page-break-inside: avoid; }'
+            . '.sr-cover-page > table { height: auto; page-break-inside: avoid; }'
+        : '.sr-cover-page { position: relative; page-break-after: always; text-align: left; background: #fff; min-height: 250mm; }'
+            . '.sr-cover-page > table { height: 250mm;'
+            . ($forPdf ? ' table-layout: fixed;' : '')
+            . ' }';
+    $bodyMargin = $forWord && $hasCover
+        ? '0'
+        : ($hasCover ? ($forPdf ? '0' : '0 40px 0') : '40px');
 
     return '<!DOCTYPE html><html><head><meta charset="UTF-8"><title>' . $title . '</title>'
-        . salesReportsFontStylesheetTag()
+        . ($forWord ? '' : salesReportsFontStylesheetTag())
         . '<style>
             body { font-family: ' . $fontStack . '; font-size: 11pt; color: #222; margin: ' . $bodyMargin . '; line-height: 1.55; }
             h1 { font-size: 22pt; color: #1a1a2e; }
@@ -67,8 +97,7 @@ function salesReportsExportHtml(array $report, string $contentHtml, bool $forPri
             th { background: #1a1a2e; color: #fff; font-size: 9pt; text-align: left; }
             td.sr-num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
             .report-header { position: relative; text-align: center; margin-bottom: 30px; border-bottom: 3px solid #1a1a2e; padding-bottom: 20px; padding-top: 8px; min-height: 72px; }
-            .sr-cover-page { position: relative; page-break-after: always; text-align: left; background: #fff; min-height: 250mm; }
-            .sr-cover-page > table { height: 250mm; }
+            ' . $coverPageCss . '
             .sr-cover-page table { width: 100%; margin: 0; border-collapse: collapse; }
             .sr-cover-page td { border: 0; padding: 0; vertical-align: top; }
             .sr-company-logo--top-right { position: absolute; top: 0; right: 0; text-align: right; margin: 0; }
@@ -106,11 +135,15 @@ function salesReportsExportHtml(array $report, string $contentHtml, bool $forPri
             @media (max-width: 900px) {
               .sr-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
             }
+            ' . $pdfCss . '
+            ' . $wordCss . '
             ' . $printCss . '
         </style></head><body>'
+        . $wordSectionStart
         . $headerBlock
-        . salesReportsExportBodyWithCover($contentHtml, $company, $footerLabel)
+        . salesReportsExportBodyWithCover($contentHtml, $company, $footerLabel, $forWord)
         . ($forPrint ? salesReportsScreenPageScript() : '')
+        . $wordSectionEnd
         . '</body></html>';
 }
 
@@ -141,7 +174,7 @@ function salesReportsScreenPageScript(): string
     return '<script>(function(){function paginate(){var cover=document.querySelector(".sr-cover-page");var body=document.querySelector(".sr-report-body");if(!body)return;body.querySelectorAll(".sr-editor-page").forEach(function(page){var parent=page.parentNode;while(page.firstChild)parent.insertBefore(page.firstChild,page);page.remove();});document.querySelectorAll(".sr-page-gap").forEach(function(node){node.remove();});var pageHeight=cover&&cover.offsetHeight>=700&&cover.offsetHeight<=1400?cover.offsetHeight:980;var inner=Math.max(480,pageHeight-168);var blocks=[].filter.call(body.children,function(el){return el.nodeType===1;});var groups=[];var current=[];var used=0;blocks.forEach(function(el){var cs=getComputedStyle(el);var h=el.offsetHeight+(parseFloat(cs.marginTop)||0)+(parseFloat(cs.marginBottom)||0);if(current.length&&used+h>inner){groups.push(current);current=[el];used=h;return;}current.push(el);used+=h;});if(current.length)groups.push(current);function gap(){var node=document.createElement("div");node.className="sr-page-gap";return node;}if(cover)cover.after(gap());groups.forEach(function(group,index){var page=document.createElement("div");page.className="sr-editor-page";group[0].before(page);group.forEach(function(el){page.appendChild(el);});if(index>0)page.before(gap());});}if(document.readyState==="complete")paginate();else window.addEventListener("load",paginate);})();</script>';
 }
 
-function salesReportsExportBodyWithCover(string $contentHtml, string $company, string $footerLabel): string
+function salesReportsExportBodyWithCover(string $contentHtml, string $company, string $footerLabel, bool $forWord = false): string
 {
     $coverHtml = '';
     $pos = stripos($contentHtml, 'sr-cover-page');
@@ -154,7 +187,12 @@ function salesReportsExportBodyWithCover(string $contentHtml, string $company, s
         }
     }
 
+    $wordPageBreak = $forWord && $coverHtml !== ''
+        ? '<p style="page-break-before:always; mso-break-type:page;">&nbsp;</p>'
+        : '';
+
     return $coverHtml
+        . $wordPageBreak
         . '<div class="sr-report-body">'
         . $contentHtml
         . '<div class="page-footer">' . $company . ' - ' . htmlspecialchars($footerLabel, ENT_QUOTES, 'UTF-8') . '</div>'
@@ -187,7 +225,11 @@ function salesReportsExportPdf(array $report, string $contentHtml): void
 
 function salesReportsExportWord(array $report, string $contentHtml): void
 {
-    $html = salesReportsExportHtml($report, $contentHtml);
+    $html = salesReportsExportHtml($report, $contentHtml, false, false, true);
+    while (ob_get_level() > 0) {
+        ob_end_clean();
+    }
+
     $filename = preg_replace('/[^a-zA-Z0-9_-]+/', '_', (string) ($report['report_name'] ?? 'sales_report')) . '.doc';
     header('Content-Type: application/msword; charset=utf-8');
     header('Content-Disposition: attachment; filename="' . $filename . '"');

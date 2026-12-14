@@ -1,7 +1,6 @@
 <?php
 require_once __DIR__ . '/../includes/sales-reports-export.php';
 require_once __DIR__ . '/../includes/sales-reports-data.php';
-require_once __DIR__ . '/../includes/report-domain-data.php';
 
 $id = (int) ($_GET['id'] ?? 0);
 $format = strtolower(trim((string) ($_GET['format'] ?? 'pdf')));
@@ -28,7 +27,6 @@ if (!empty($doc['sections_json'])) {
     }
 }
 $contentHtml = salesReportsUiMergeDocumentHtml($doc, $sections);
-$contentHtml = reportEngineRefreshLiveBlocks($pdo, $report, $contentHtml);
 
 match ($format) {
     'pdf' => salesReportsExportPdf($report, $contentHtml),

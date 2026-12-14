@@ -398,6 +398,151 @@ function reportEngineRewriteCoverImagesForPdf(string $html): string
     ) ?? $html;
 }
 
+function reportEngineInlineCoverImagesForWord(string $html): string
+{
+    $dir = dirname(__DIR__) . '/assets/cover';
+    $coverPosition = stripos($html, 'sr-cover-page');
+    $coverStart = $coverPosition === false
+        ? false
+        : strripos(substr($html, 0, $coverPosition), '<div');
+    $coverEnd = $coverStart === false ? null : salesReportsFindDivEnd($html, $coverStart);
+    if ($coverStart === false || $coverEnd === null) {
+        return $html;
+    }
+
+    $cover = substr($html, $coverStart, $coverEnd - $coverStart);
+    $cover = str_replace(
+        [
+            'height:108mm;',
+            'font-size:28pt;',
+            'padding:48px 12px 0 36px;',
+            'padding:24px 20px 0 0;',
+        ],
+        [
+            'height:90mm;',
+            'font-size:23pt;',
+            'padding:16px 0 0 0;',
+            'padding:0;',
+        ],
+        $cover
+    );
+
+    $cover = preg_replace_callback(
+        '#<img\b[^>]*\bsrc=(["\'])[^"\']*?assets/cover/(logo-[01]\.png)\1[^>]*>#i',
+        static function (array $match) use ($dir): string {
+            $path = $dir . DIRECTORY_SEPARATOR . strtolower($match[2]);
+            if (!is_file($path) || !is_readable($path)) {
+                throw new RuntimeException('Report cover image is unavailable: ' . $path);
+            }
+
+            $image = file_get_contents($path);
+            if ($image === false) {
+                throw new RuntimeException('Could not read report cover image: ' . $path);
+            }
+
+            if (!function_exists('imagecreatefromstring')) {
+                throw new RuntimeException('GD is required to resize report cover images for Word export.');
+            }
+
+            $source = @imagecreatefromstring($image);
+            if ($source === false) {
+                throw new RuntimeException('Could not decode report cover image: ' . $path);
+            }
+
+            $targetWidth = strtolower($match[2]) === 'logo-0.png' ? 210 : 68;
+            $sourceWidth = imagesx($source);
+            $sourceHeight = imagesy($source);
+            $targetHeight = max(1, (int) round($sourceHeight * $targetWidth / $sourceWidth));
+            $resized = imagecreatetruecolor($targetWidth, $targetHeight);
+            if ($resized === false) {
+                imagedestroy($source);
+                throw new RuntimeException('Could not allocate resized report cover image.');
+            }
+
+            imagealphablending($resized, false);
+            imagesavealpha($resized, true);
+            $transparent = imagecolorallocatealpha($resized, 0, 0, 0, 127);
+            if ($transparent === false || !imagefill($resized, 0, 0, $transparent)) {
+                imagedestroy($source);
+                imagedestroy($resized);
+                throw new RuntimeException('Could not preserve transparency in report cover image.');
+            }
+
+            if (!imagecopyresampled(
+                $resized,
+                $source,
+                0,
+                0,
+                0,
+                0,
+                $targetWidth,
+                $targetHeight,
+                $sourceWidth,
+                $sourceHeight
+            )) {
+                imagedestroy($source);
+                imagedestroy($resized);
+                throw new RuntimeException('Could not resize report cover image.');
+            }
+
+            if (!ob_start()) {
+                imagedestroy($source);
+                imagedestroy($resized);
+                throw new RuntimeException('Could not buffer resized report cover image.');
+            }
+            $encoded = imagepng($resized);
+            $resizedImage = ob_get_clean();
+            imagedestroy($source);
+            imagedestroy($resized);
+            if (!$encoded || $resizedImage === false) {
+                throw new RuntimeException('Could not encode resized report cover image.');
+            }
+
+            $tag = preg_replace_callback(
+                '#\bsrc=(["\'])[^"\']*?assets/cover/' . preg_quote($match[2], '#') . '\1#i',
+                static fn(array $srcMatch): string => 'src=' . $srcMatch[1] . 'data:image/png;base64,' . base64_encode($resizedImage) . $srcMatch[1],
+                $match[0],
+                1
+            ) ?? $match[0];
+
+            $tag = preg_replace(
+                '/<img\b/i',
+                '<img width="' . $targetWidth . '" height="' . $targetHeight . '"',
+                $tag,
+                1
+            ) ?? $tag;
+            $tag = preg_replace('/width:\s*\d+px/i', 'width:' . $targetWidth . 'px', $tag, 1) ?? $tag;
+            $tag = preg_replace('/height:\s*auto/i', 'height:' . $targetHeight . 'px', $tag, 1) ?? $tag;
+
+            return strtolower($match[2]) === 'logo-1.png'
+                ? '<p style="font-size:57pt; line-height:57pt; margin:0;">&nbsp;</p>'
+                    . '<table width="100%" border="0" cellspacing="0" cellpadding="0" style="width:100%; table-layout:fixed; border-collapse:collapse; margin:0;">'
+                    . '<tr>'
+                    . '<td width="40%" style="width:40%; border:0; padding:0;">&nbsp;</td>'
+                    . '<td width="20%" style="width:20%; border:0; padding:0;">' . $tag . '</td>'
+                    . '<td width="40%" style="width:40%; border:0; padding:0;">&nbsp;</td>'
+                    . '</tr>'
+                    . '</table>'
+                : '<table width="100%" border="0" cellspacing="0" cellpadding="0" style="width:100%; table-layout:fixed; border-collapse:collapse; margin:0;">'
+                    . '<tr>'
+                    . '<td width="40%" style="width:40%; border:0; padding:0;">&nbsp;</td>'
+                    . '<td width="60%" style="width:60%; border:0; padding:0;">' . $tag . '</td>'
+                    . '</tr>'
+                    . '</table>';
+        },
+        $cover
+    ) ?? $html;
+
+    $cover = preg_replace(
+        '#(<td\b[^>]*height:26mm[^>]*>)&nbsp;(</td>)#i',
+        '$1<p style="font-size:74pt; line-height:74pt; margin:0;">&nbsp;</p>$2',
+        $cover,
+        1
+    ) ?? $cover;
+
+    return substr($html, 0, $coverStart) . $cover . substr($html, $coverEnd);
+}
+
 function reportEngineBuildCoverHtml(string $domain, array $meta): string
 {
     $domain = reportEngineNormalizeDomain($domain);
@@ -429,40 +574,34 @@ function reportEngineBuildCoverHtml(string $domain, array $meta): string
     $navy = '#0f0d29';
     $cell = 'border:0; padding:0;';
     $rule = static function (int $width) use ($cell, $blue): string {
-        return '<table border="0" cellspacing="0" cellpadding="0" style="width:' . $width . 'px; border-collapse:collapse; border:0; margin:0 0 14px;">'
-            . '<tr><td style="' . $cell . ' width:' . $width . 'px; height:4px; background:' . $blue . '; font-size:1px; line-height:1px;">&nbsp;</td></tr></table>';
+        return '<table width="' . $width . '" border="0" cellspacing="0" cellpadding="0" style="width:' . $width . 'px; border-collapse:collapse; border:0; margin:0 0 14px;">'
+            . '<tr><td width="' . $width . '" style="' . $cell . ' width:' . $width . 'px; height:4px; background:' . $blue . '; font-size:1px; line-height:1px;">&nbsp;</td></tr></table>';
     };
 
     return '<div class="sr-cover-page" style="page-break-after:always; mso-page-break-after:always; background:#ffffff; text-align:left;">'
-        . '<table border="0" cellspacing="0" cellpadding="0" style="width:100%; border-collapse:collapse; border:0; margin:0;">'
+        . '<table width="100%" border="0" cellspacing="0" cellpadding="0" style="width:100%; border-collapse:collapse; border:0; margin:0;">'
         . '<tr>'
-        . '<td style="' . $cell . ' width:51%; vertical-align:top; padding:48px 12px 0 36px;">'
+        . '<td width="51%" valign="top" style="' . $cell . ' width:51%; vertical-align:top; padding:48px 12px 0 36px;">'
         . $rule(108)
         . '<p style="margin:0; font-family:Arial, sans-serif; font-size:28pt; font-weight:700; color:' . $blue . '; line-height:1.08;">' . $periodLabel . '</p>'
         . '<p style="margin:8px 0 0; font-family:Arial, sans-serif; font-size:28pt; font-weight:700; color:' . $blue . '; line-height:1.08;">REPORT ' . $year . '</p>'
         . '</td>'
-        . '<td style="' . $cell . ' width:49%; vertical-align:top; text-align:right; padding:24px 20px 0 0;">'
+        . '<td width="49%" align="right" valign="top" style="' . $cell . ' width:49%; vertical-align:top; text-align:right; padding:24px 20px 0 0;">'
         . '<img src="' . $logo . '" alt="" style="width:210px; height:auto;" />'
         . '</td>'
         . '</tr>'
         . '<tr><td colspan="2" style="' . $cell . ' height:108mm; font-size:1px; line-height:1px;">&nbsp;</td></tr>'
         . '<tr>'
-        . '<td colspan="2" style="' . $cell . ' background:' . $navy . '; vertical-align:bottom;">'
-        . '<table border="0" cellspacing="0" cellpadding="0" style="width:100%; border-collapse:collapse; border:0; margin:0; background:' . $navy . ';">'
-        . '<tr>'
-        . '<td style="' . $cell . ' width:51%; height:52mm; background:#ffffff; vertical-align:bottom; padding:0 16px 7mm 36px;">'
+        . '<td width="51%" valign="bottom" style="' . $cell . ' width:51%; height:52mm; background:#ffffff; vertical-align:bottom; padding:0 16px 7mm 36px;">'
         . '<p style="margin:0 0 8px; font-family:Cambria, Georgia, serif; font-size:11pt; letter-spacing:0.04em; color:' . $blue . ';">' . $department . '</p>'
         . $rule(120)
         . '<p style="margin:0; font-family:Cambria, Georgia, serif; font-size:12pt; font-weight:700; color:' . $blue . ';">' . $company . '</p>'
         . '</td>'
-        . '<td style="' . $cell . ' width:49%; height:52mm; background:' . $navy . '; text-align:center; vertical-align:bottom; padding:0 0 8mm 0;">'
-        . '<img src="' . $mark . '" alt="" style="width:68px; height:auto;" />'
+        . '<td width="49%" align="center" valign="bottom" style="' . $cell . ' width:49%; height:52mm; background:' . $navy . '; text-align:center; vertical-align:bottom; padding:0 0 8mm 0;">'
+        . '<img class="sr-cover-mark" src="' . $mark . '" alt="" style="width:68px; height:auto;" />'
         . '</td>'
         . '</tr>'
         . '<tr><td colspan="2" style="' . $cell . ' height:26mm; background:' . $navy . '; font-size:1px; line-height:1px;">&nbsp;</td></tr>'
-        . '</table>'
-        . '</td>'
-        . '</tr>'
         . '</table>'
         . '<!-- /sr-cover-page --></div>';
 }
